@@ -81,6 +81,16 @@ async function mcpSuite() {
     ok('all 14 references read (len>200)', allRead)
     ok('md3e/01-color alias resolves', (await tool('unslop_read', { name: 'md3e/01-color' })).ok === true)
 
+    // chapter-level reading keeps the context small
+    const outline = await tool('unslop_read', { name: 'md3e-typography', outline: true })
+    ok('outline lists chapters with token cost', outline.ok && /15 roles/.test(outline.text) && /tok/.test(outline.text))
+    const chap = await tool('unslop_read', { name: 'md3e-typography', section: '15 roles' })
+    ok('section read returns only that chapter', chap.ok && chap.text.length > 300 && chap.text.length < 2500, `${chap.text.length} chars`)
+    ok('section read is smaller than whole doc', chap.text.length < (await tool('unslop_read', { name: 'md3e-typography' })).text.length)
+    ok('unknown section -> isError listing chapters', (await tool('unslop_read', { name: 'md3e-typography', section: 'zzz' })).ok === false)
+    const sec2 = await tool('unslop_read', { name: 'md3e-motion', section: 'spring' })
+    ok('section substring match works (motion/spring)', sec2.ok && /spatial/i.test(sec2.text))
+
     // resources/read traversal must NOT leak files
     let leak = null
     try { await req('resources/read', { uri: 'unslop://reference/../../../../etc/passwd' }) } catch (e) { leak = e }

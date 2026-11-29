@@ -27,8 +27,52 @@ const REF_DIR = path.join(SKILL_DIR, 'references')
 const SCRIPT_DIR = path.join(SKILL_DIR, 'scripts')
 
 const PROTOCOL_VERSION = '2025-06-18'
-const SERVER_INFO = { name: 'unslop', version: '0.2.0' }
+const SERVER_INFO = { name: 'unslop', version: '0.2.1' }
 const NODE = process.execPath
+
+// Split a markdown doc into chapters on `## ` headings (the level the md3e docs use for sections).
+function splitChapters(text) {
+  const lines = text.split(/\r?\n/)
+  const chapters = []
+  let current = null
+  const preamble = []
+  for (const line of lines) {
+    const m = /^##\s+(.+?)\s*$/.exec(line)
+    if (m) {
+      if (current) chapters.push(current)
+      current = { title: m[1].replace(/^[\d.]+\s*/, '').trim(), heading: m[1].trim(), body: [line] }
+    } else if (current) current.body.push(line)
+    else preamble.push(line)
+  }
+  if (current) chapters.push(current)
+  for (const c of chapters) {
+    c.text = c.body.join('\n').trim()
+    c.tokens = Math.round(c.text.length / 3.6)
+  }
+  return { preamble: preamble.join('\n').trim(), chapters }
+}
+
+function renderOutline(key, text) {
+  const { chapters } = splitChapters(text)
+  if (!chapters.length) return `# ${key}\n\n(no \`##\` chapters; ${Math.round(text.length / 3.6)} tokens total — read it whole)`
+  const total = Math.round(text.length / 3.6)
+  const lines = [`# ${key} — outline (~${total} tokens total, ${chapters.length} chapters)`, '', 'Read one chapter with unslop_read {name:"' + key + '", section:"<title>"}:', '']
+  for (const c of chapters) lines.push(`- ${c.title}  (~${c.tokens} tok)`)
+  return lines.join('\n')
+}
+
+function readSection(key, text, section) {
+  const { preamble, chapters } = splitChapters(text)
+  const needle = String(section).trim().toLowerCase()
+  const hits = chapters.filter((c) => c.title.toLowerCase().includes(needle) || c.heading.toLowerCase().includes(needle))
+  if (!hits.length) {
+    const titles = chapters.map((c) => c.title).join(' | ')
+    throw new Error(`no chapter matches "${section}" in ${key}; chapters: ${titles}`)
+  }
+  const parts = hits.map((c) => c.text)
+  const body = hits.length === 1 && preamble ? `${preamble}\n\n${parts[0]}` : parts.join('\n\n')
+  return { body, matched: hits.map((c) => c.title) }
+}
 
 // ---- reference catalog -------------------------------------------------------------------
 // One line each on purpose: unslop_read streams the body, the catalog never preloads it.
@@ -138,10 +182,14 @@ const TOOLS = [
   },
   {
     name: 'unslop_read',
-    description: 'Read one unslop reference document in full (markdown). names: signs, tokens, visuals, refs, effects, rtl (original unslop), or md3e-overview, md3e-color, md3e-typography, md3e-shape, md3e-motion, md3e-components, md3e-layout, md3e-audit (Material 3 Expressive).',
+    description: 'Read an unslop reference document (markdown). names: signs, tokens, visuals, refs, effects, rtl (original unslop), or md3e-overview, md3e-color, md3e-typography, md3e-shape, md3e-motion, md3e-components, md3e-layout, md3e-audit (Material 3 Expressive). The md3e docs are long, so pass `section` to read only the chapter you need (e.g. "type scale", "radius", "spring") — call unslop_read with `outline:true` first to list a document\'s chapters and their token costs, and keep the context small.',
     inputSchema: {
       type: 'object',
-      properties: { name: { type: 'string', description: 'Reference to read: signs | tokens | visuals | refs | effects | rtl | md3e-overview | md3e-color | md3e-typography | md3e-shape | md3e-motion | md3e-components | md3e-layout | md3e-audit' } },
+      properties: {
+        name: { type: 'string', description: 'Reference to read: signs | tokens | visuals | refs | effects | rtl | md3e-overview | md3e-color | md3e-typography | md3e-shape | md3e-motion | md3e-components | md3e-layout | md3e-audit' },
+        section: { type: 'string', description: 'Read only the chapter whose heading matches this text (case-insensitive substring). Use outline:true to discover the headings.' },
+        outline: { type: 'boolean', description: 'Return only the document outline (headings + per-chapter token estimate) instead of the body.' },
+      },
       required: ['name'],
       additionalProperties: false,
     },
@@ -199,6 +247,11 @@ async function callTool(name, args, signal) {
     }
     case 'unslop_read': {
       const { key, text } = readReference(a.name)
+      if (a.outline === true) return toolResult(renderOutline(key, text))
+      if (a.section) {
+        const { body, matched } = readSection(key, text, a.section)
+        return toolResult(`# reference: ${key} — ${matched.join(' + ')}\n\n${body}`)
+      }
       return toolResult(`# reference: ${key}\n\n${text}`)
     }
     case 'unslop_snapshot': {

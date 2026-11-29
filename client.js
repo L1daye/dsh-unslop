@@ -1,8 +1,8 @@
 // dsh-unslop — Client half.
 //
-// One composer chip ("● unslop  原本  4/4 ▾") that switches the DESIGN LANGUAGE tier:
+// One composer chip ("● unslop  原版  4/4 ▾") that switches the DESIGN LANGUAGE tier:
 //   关闭 (off)    — no design guidance, MCP tools switched off
-//   原本 (unslop) — the original unslop method (signs.md + tokens.md, nine passes)
+//   原版 unslop (unslop) — the original unslop method (signs.md + tokens.md, nine passes)
 //   MD3E (md3e)   — Material 3 Expressive: full md3e reference set (color roles, 15 type roles,
 //                   shape scale, spring motion, components, layout, audit checklist)
 //
@@ -50,11 +50,11 @@ window.__ModuleLoader__.load({
       body: JSON.stringify(body || {}),
     }).then((response) => response.json())
 
-    const MODES = [['off', '关闭'], ['unslop', '原本'], ['md3e', 'MD3E']]
+    const MODES = [['off', '关闭'], ['unslop', '原版'], ['md3e', 'MD3E']]
     const labelOf = (mode) => { const found = MODES.find((x) => x[0] === mode); return found ? found[1] : mode }
     const TITLES = {
       off: '关闭：不套用任何设计语言，unslop 工具也会下线',
-      unslop: '原本 unslop：signs.md 审计 + tokens.md 取值 + 九个 pass',
+      unslop: '原版 unslop：signs.md 审计 + tokens.md 取值 + 九个 pass',
       md3e: 'MD3E：Material 3 Expressive（色板角色 / 15 个字体角色 / 形状尺度 / 弹簧动效 / 组件 / 布局）',
     }
 

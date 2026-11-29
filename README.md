@@ -65,14 +65,14 @@ dsh-unslop/
 
 选择写入 `<DSH_HOME>/plugins-data/unslop/bridge.json`，**立即重注册工具、无需重启**。chip 通过 Host 半的 `/unslop/api/{token,surface}` 路由读写（每进程随机 Bearer + loopback 围栏）。也可以直接调 `unslop_surface {surface:"core"}`。
 
-## 设计档位：关闭 / 原本 / MD3E
+## 设计档位：关闭 / 原版 unslop / MD3E
 
 输入框左侧的 chip（或 `unslop_mode` 工具）切换三种**设计语言**：
 
 | 档位 | 行为 |
 |---|---|
 | **关闭**（off） | 不套用任何设计语言，同时下线 `mcp__unslop__*` 工具 |
-| **原本**（unslop，默认） | 原始 unslop 方法：`signs.md` 审计 → `tokens.md` 取值 → 九个 pass |
+| **原版 unslop**（unslop，默认） | 原始 unslop 方法：`signs.md` 审计 → `tokens.md` 取值 → 九个 pass |
 | **MD3E**（md3e） | **Material 3 Expressive**：完整的 8 篇 md3e 参考（色板角色、15 个字体角色、形状尺度、弹簧动效、组件、布局、审计清单） |
 
 切换会写 `design.json` + skill 目录下的 `MODE.md`，并**立即重注册工具面**（无需重启）。skill 的 SKILL.md 前言要求模型先读 `MODE.md`，因此换档只重写一个小文件。
@@ -84,6 +84,19 @@ MD3E 参考（`unslop_read` 的名字）：
 `md3e-layout`（窗口尺寸类/网格/高度层级/密度/深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）。
 
 MD3E 模式下 `unslop_detect` 用 `profile:"md3e"`：把 M3E 合法的"粗体"（色调渐变、pill、强调字重、徽章等）降为提示项，避免用中性风格的标准误杀 M3E。
+
+### 按章读取（省上下文）
+
+M3E 8 篇合计约 **7.5k tokens**，全量读太贵，所以 `unslop_read` 支持**章节级**读取：
+
+```
+unslop_read {"name":"md3e-typography","outline":true}          # 列出章节 + 每章 token 估算
+unslop_read {"name":"md3e-typography","section":"15 roles"}    # 只读这一章（约 250 tok）
+```
+
+`md3e-overview` 里有一张**路由表**（要做什么 → 读哪一章），一次完整 M3E 改造大约只需 **3k tokens**，而不是 7.5k。
+
+> 说明：`4/4` 是**工具**数（references / read / snapshot / story），M3E 的细则不占工具位，而是磁盘上的 markdown 由 `unslop_read` 按需加载——所以工具只有 4 个，内容可以无限扩。
 
 ## 量化检测 `unslop_detect`（可选 impeccable）
 

@@ -47,7 +47,7 @@ const DESIGN_FILE = path.join(INSTALL_ROOT, 'design.json')
 // Design language tiers. `off` also switches the MCP tools off; `unslop` and `md3e` keep every tool and
 // only change which reference set the skill follows.
 export const DESIGN_MODES = ['off', 'unslop', 'md3e']
-const DESIGN_LABEL = { off: '关闭', unslop: '原本 unslop', md3e: 'Material 3 Expressive' }
+const DESIGN_LABEL = { off: '关闭', unslop: '原版 unslop', md3e: 'Material 3 Expressive' }
 
 function readDesignMode() {
   const parsed = (() => { try { return JSON.parse(fs.readFileSync(DESIGN_FILE, 'utf8').replace(/^\uFEFF/, '')) } catch { return null } })()
@@ -168,7 +168,7 @@ Harness the tools appear as mcp__unslop__*; if they are missing, call unslop_sta
 unslop_deps to see how to install Playwright/Chromium (only needed for snapshot and story).
 FIRST read MODE.md in this skill folder: it names the active design language (off / unslop / md3e).
 - mode=unslop -> the original method: audit with signs.md, values from tokens.md, nine passes.
-- mode=md3e -> Material 3 Expressive: read md3e-overview then the md3e-* sections, audit with md3e-audit.
+- mode=md3e -> Material 3 Expressive: read md3e-overview, then read ONLY the chapters you need with unslop_read {name, outline:true} + {name, section:'...'} (the set is ~7.5k tokens; do not read it whole), audit with md3e-audit.
 - mode=off -> do not apply design guidance.
 Read references with the unslop_read tool rather than opening files. For a quantified before/after,
 call unslop_detect {path, action:"baseline"} before fixing and {action:"compare"} after; it uses the
@@ -387,7 +387,7 @@ function modeTool(settings, hooks) {
   return {
     name: 'unslop_mode',
     description:
-      'Read or switch the design language tier. "off" (关闭): no design guidance and the MCP tools are switched off; "unslop" (原本): the original unslop method — audit with signs.md, values from tokens.md, nine passes; "md3e": Material 3 Expressive — the full md3e reference set (color roles/tonal palettes, 15 type roles, shape scale, spring motion, components, layout, audit checklist). Switching writes design.json + MODE.md and re-applies the tool registry immediately — no restart.',
+      'Read or switch the design language tier. "off" (关闭): no design guidance and the MCP tools are switched off; "unslop" (原版 unslop): the original unslop method — audit with signs.md, values from tokens.md, nine passes; "md3e": Material 3 Expressive — the full md3e reference set (color roles/tonal palettes, 15 type roles, shape scale, spring motion, components, layout, audit checklist). Switching writes design.json + MODE.md and re-applies the tool registry immediately — no restart.',
     parameters: {
       type: 'object',
       properties: {

@@ -51,3 +51,41 @@ The unslop nine passes still apply; M3E changes what "correct" means in each:
 Complete = every visual decision in the output maps to one of: a **color role**, a **type role**, a
 **shape token**, an **elevation level**, a **motion token**, or a **component spec**. If the agent
 invents a value, the implementation is incomplete.
+
+## How to read this set without blowing up the context
+
+The eight docs total ~7.5k tokens. Do **not** read them all up front. `unslop_read` is chapter-level:
+
+```
+unslop_read {name:"md3e-typography", outline:true}            # list chapters + token cost
+unslop_read {name:"md3e-typography", section:"15 roles"}      # read only that chapter
+```
+
+Route by what you are doing:
+
+| You are about to… | Read |
+|---|---|
+| pick colors / build a palette | `md3e-color` → "five key colors", "tonal palettes" |
+| choose a text style | `md3e-typography` → "15 roles" (+ "emphasized styles") |
+| set a corner radius | `md3e-shape` → "corner radius scale" |
+| add a transition / entrance | `md3e-motion` → "six spring tokens" (+ "what moves") |
+| build a button/card/nav/dialog | `md3e-components` → the matching section |
+| fix layout / breakpoints / elevation | `md3e-layout` → "window size classes", "elevation" |
+| verify the result | `md3e-audit` → the matching letter (A–F) |
+
+Minimum viable read for a full M3E pass: `md3e-overview` (this page) + `md3e-audit` + the specific
+chapters for the passes you touch. That is roughly 1.5–2.5k tokens instead of 7.5k.
+
+## Reading order for a full redesign
+
+1. `md3e-overview` (whole, ~900 tok) — the guardrail and the map.
+2. `md3e-color` "five key colors" + "tonal palettes" (~460 tok) — decide the seed and palettes **before**
+   touching code.
+3. `md3e-typography` "15 roles" (~250 tok) — map the role table once.
+4. `md3e-shape` "corner radius scale" (~260 tok) — the radius tokens.
+5. `md3e-motion` "six spring tokens" (~250 tok) — the motion tokens.
+6. `md3e-components` sections as you build them (200–400 tok each, on demand).
+7. `md3e-layout` "window size classes" + "elevation" (~350 tok).
+8. `md3e-audit` (whole, ~940 tok) — the final check.
+
+Total for a real pass: ~3k tokens, and every one of them is a value you will actually use.
