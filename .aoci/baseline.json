@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-21T11:49:08Z",
-  "updated_at": "2026-11-29T16:21:53Z",
+  "updated_at": "2026-11-29T16:28:15Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,9 +35,9 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "061fb64d31af0cae5b1cd68af7e046bf480d1466e51259df4c017f392a7ab737",
-      "size": 12759,
-      "normalized_sha256": "061fb64d31af0cae5b1cd68af7e046bf480d1466e51259df4c017f392a7ab737"
+      "sha256": "d5d3ed3d0d7726ea6da599fa90fd1c029ae51b56016ca6bea90b62b527b484d3",
+      "size": 16726,
+      "normalized_sha256": "d5d3ed3d0d7726ea6da599fa90fd1c029ae51b56016ca6bea90b62b527b484d3"
     },
     "THIRD-PARTY-NOTICES.md": {
       "role": "index",
@@ -47,9 +47,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "214dcc383334291c945b3eeb8402b78b2f42cdd66373c85345f84bcfde3edd65",
-      "size": 10091,
-      "normalized_sha256": "214dcc383334291c945b3eeb8402b78b2f42cdd66373c85345f84bcfde3edd65"
+      "sha256": "3a1a613ef994d2e434fd36e9acf99135513ca06a0a3da8f7b15775083e8d4d8f",
+      "size": 10221,
+      "normalized_sha256": "3a1a613ef994d2e434fd36e9acf99135513ca06a0a3da8f7b15775083e8d4d8f"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -132,9 +132,9 @@
     },
     "dsh.plugin.json": {
       "role": "index",
-      "sha256": "8dd0c23941ed30ad2380775f7fa0cd69f87a3a62cca0fe5261f5f23634c19740",
+      "sha256": "d1a0720d3a0fa05a0904dfa1686d59ffd605ff75b565db34f5bae250b3f3e83a",
       "size": 871,
-      "normalized_sha256": "8dd0c23941ed30ad2380775f7fa0cd69f87a3a62cca0fe5261f5f23634c19740"
+      "normalized_sha256": "d1a0720d3a0fa05a0904dfa1686d59ffd605ff75b565db34f5bae250b3f3e83a"
     },
     "host/http-util.js": {
       "role": "index",
@@ -186,9 +186,9 @@
     },
     "package.json": {
       "role": "index",
-      "sha256": "3091df0e0df4f1dcef19fbff1b9c259679a2e40cf12de3dce7af926fb6487044",
+      "sha256": "7bcbc78c6b7ca91a4e81cd09fbd4715dcb31841a497be33d6c9ab2c26071f6ca",
       "size": 1758,
-      "normalized_sha256": "3091df0e0df4f1dcef19fbff1b9c259679a2e40cf12de3dce7af926fb6487044"
+      "normalized_sha256": "7bcbc78c6b7ca91a4e81cd09fbd4715dcb31841a497be33d6c9ab2c26071f6ca"
     },
     "skills/unslop/SKILL.md": {
       "role": "index",
