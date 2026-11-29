@@ -166,8 +166,44 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 
 ```powershell
 cd dsh-unslop
-npm test        # smoke.mjs + hosttest.mjs + routetest.mjs，不装 Harness，用桩 ctx
+npm test        # smoke / hosttest / routetest / adversarial / detecttest，不装 Harness，用桩 ctx（134 断言）
 ```
+
+## 上游脚本的内部约定
+
+`skills/unslop/` 是 vendored 的上游内容（CC BY 4.0），**不要为了适配而改它**。它的行为靠下面这些约定成立——改外层代码前先读这一节，否则很容易踩坑。
+
+### `scripts/snapshot.mjs` — 抓页面存自包含 HTML
+
+- **Playwright 从 `cwd` 解析**：先试裸 `import("playwright")`，失败再 `createRequire(join(process.cwd(), "package.json"))(name)`。所以 **cwd 决定了能加载哪个 Playwright**——Host 层因此必须把子进程 cwd 固定为受信目录，否则项目里被投毒的 `node_modules/playwright` 会被加载。
+- **3MB 内联上限**：样式表与图片以 data URL 内联，单个资源超过 3MB 就**保留原 URL**，避免产出巨型 HTML。
+- **file 路径要先转 URL**：裸文件路径不是合法 URL，Playwright 会报协议错，所以脚本先 `statSync` 判断是不是文件，是则 `pathToFileURL`。
+- **dark/light 是改写 media query 强制出来的**：把 `prefers-color-scheme: dark` 替换成 `min-width: 0px`（恒真）、另一套替换成 `max-width: 0px`（恒假）。不是改 CSS 变量。
+- 截图前会滚动到底触发懒加载、等 `document.fonts.ready`、等未完成图片（最多 5s）。
+
+### `scripts/story-path.mjs` — 路径收敛（唯一安全入口）
+
+27 行，但**不能简化**：
+
+- `normalize(join(root, path))` 之后，必须对 **root 和 target 都 `realpathSync`** 再 `relative` 校验。
+- 裸 `startsWith(root)` 有两个洞：`/a/site-private` 会被 `/a/site` 前缀骗过；root 内的**符号链接**可以指向外部。
+- `rel === ""`（target 就是 root 本身）也要拒绝——那是目录，不是可提供的文件。
+
+### `scripts/story.mjs` — 渲染故事视频
+
+- 起一个**只监听 `127.0.0.1` 随机端口**的本地 HTTP 服务，iframe 加载页面，父窗口叠加标注层（audit 红框 / spacing 间距尺 / details 圆角标）。**所有请求都经 `resolveStoryFile`**——这是唯一入口，别在旁边另开文件读取。
+- 渲染参数：页面按 **1440 宽**渲染，帧 1080×1080（`--wide` 则 1920×1080），**60fps / 10 秒 / deviceScaleFactor 2**，ffmpeg 用 `libx264 crf18 preset slow`。
+- 动画不靠真实时间：用 `tick(ms)` **手动驱动 Web Animations 时钟**并逐帧截图，所以输出可复现。
+- `warn` 六条阈值只告警不阻断：`swap` 超过 8 个、`9999px` 圆角（应写半高如 `23px`）、用了 `100vh`、`data-slop` 超过 5 个、`data-radius` 不在 2–4 个、`data-gap` 的块数不在 5–7。
+- 需要 `ffmpeg` 与 Playwright，缺任一即非零退出。
+
+### `references/*.md` — 几处容易读漏的地方
+
+- **`signs.md` 末节 "Template look" 不是 slop**：那是清理完之后、无人做决策时的退化形态（纯灰 `#161616` + Inter + 一个按钮）。必须在九个 pass **之后**再复查。
+- **`tokens.md` 是起点不是房规**：项目已有设计体系时保留原值，只修用法。全站只用**一条**缓动曲线 `cubic-bezier(0.22,1,0.36,1)`；嵌套圆角 `inner = outer − padding`，不低于 4；16px 以下字距必须为 0。
+- **`rtl.md` 与本文件冲突时以 `rtl.md` 为准**：阿拉伯语**字距恒为 0**（tracking 会把连写拆开）、**没有大写也没有斜体**（浏览器假斜体是坏的）、正文行高必须 **1.6–1.8**（否则点上标被裁）、绝不用 `transform:scaleX(-1)` 翻整块容器（文字会一起镜像）。
+- **`effects.md` 的性能铁律**：`getImageData` **只在图片加载时读一次**，绝不能放进动画循环；动画 8–12 步每秒而非 60；离屏暂停；dpr 上限 2。
+- **`visuals.md`**：仪表盘和设置页**不需要**视觉，只有落地页与空状态要；提示词里不要写 film grain / paper grain（模型会烤进棋盘格纹理）；没有图像工具时**留空槽并把提示词写进报告**，不要放页面上。
 
 ## 安全
 
