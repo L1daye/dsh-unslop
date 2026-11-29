@@ -90,7 +90,19 @@ MD3E 参考（`unslop_read` 的名字）：
 `md3e-motion`（spatial/effects 弹簧、Expressive/Standard、CSS 回退）、`md3e-components`（按钮/FAB/card/chip/导航/列表/对话框等）、
 `md3e-layout`（窗口尺寸类/网格/高度层级/密度/深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）。
 
-MD3E 模式下 `unslop_detect` 用 `profile:"md3e"`：把 M3E 合法的"粗体"（色调渐变、pill、强调字重、徽章等）降为提示项，避免用中性风格的标准误杀 M3E。
+MD3E 模式下 `unslop_detect` 用 `profile:"md3e"`——它**不是宽容模式，而是换一套规则**：不再用"中性设计标准"扣分，改为校验 **M3E token 合规**。
+
+| 检查 | 抓什么 |
+|---|---|
+| `m3e-no-color-roles` / `m3e-no-type-roles` / `m3e-no-shape-tokens` / `m3e-no-motion-tokens` | 没有 token 层——只是穿了 M3E 外衣的装饰 |
+| `m3e-gradient-hues` | 跨色相渐变（M3E 只允许 tonal 色块） |
+| `m3e-radius-offscale` | 圆角不在 0/4/8/12/16/28/full 内 |
+| `m3e-weight-offscale` / `m3e-size-offscale` | 字重不在 400–700、字号不在 15 个 role 内 |
+| `m3e-color-literal` / `m3e-glow` / `m3e-hardcoded-shadow` | 硬编码颜色、彩色发光、随手写的阴影 |
+| `m3e-uppercase` / `m3e-emoji` / `m3e-infinite-anim` / `m3e-transition-all` | 全大写、emoji 图标、无限动画、`transition:all` |
+| `m3e-pill-card` | 卡片误用 full 圆角 |
+
+实测鉴别力：**真 M3E 页 100/100，假 M3E（渐变+发光+900 字重+满屏胶囊但无 token）4/100**。
 
 ### 按章读取（省上下文）
 

@@ -50,6 +50,39 @@ export const RULES = [
   { id: 'default-graphite', sev: 'low', msg: '默认 #161616 石墨灰（模板感）', re: /#161616\b/i },
 ]
 
+// ---- Material 3 Expressive profile ---------------------------------------------------------
+// These do NOT excuse bold choices — they enforce the M3E token system, so a page that merely *looks*
+// bold (hue-to-hue gradients, off-scale radii, 900 weights, looping pulses) is caught rather than
+// rewarded. A compliant M3E page passes because every value traces to a token, not because the rules
+// were loosened.
+const M3E_RADII = new Set([0, 4, 8, 12, 16, 28])
+const M3E_SIZES = new Set([11, 12, 14, 16, 22, 24, 28, 32, 36, 45, 57])
+const M3E_WEIGHTS = new Set([400, 500, 600, 700])
+
+export const RULES_M3E = [
+  { id: 'm3e-color-literal', sev: 'high', msg: '硬编码颜色：不是来自 --md-sys-color-* role', re: /^(?!\s*--)[^:{}]*:\s*[^;{}]*(?:#[0-9a-fA-F]{3,8}\b|rgba?\()/ },
+  { id: 'm3e-gradient-hues', sev: 'high', msg: 'M3E 禁止跨色相渐变（应改用 tonal 色块）', re: /(?:linear|radial|conic)-gradient\([^)]*(?:#[0-9a-fA-F]{3,8}|rgba?\()[^)]*(?:#[0-9a-fA-F]{3,8}|rgba?\()/i },
+  { id: 'm3e-glow', sev: 'high', msg: 'M3E 禁止彩色发光/彩色阴影（深度来自 surface 阶差与 elevation）', re: /box-shadow\s*:[^;]*(?:rgba?\(|\b(?:purple|violet|indigo|blue|fuchsia|pink|cyan)\b)/i },
+  { id: 'm3e-radius-offscale', sev: 'high', msg: '圆角不在 M3E 尺度内（只允许 0/4/8/12/16/28/full）', test: (l) => { const m = /border-radius\s*:\s*([0-9.]+)px/i.exec(l); return !!m && !M3E_RADII.has(parseFloat(m[1])) } },
+  { id: 'm3e-weight-offscale', sev: 'high', msg: '字重超出 M3E 范围（400/500/600/700，emphasized 最高 700）', test: (l) => { if (/--md-sys-typescale/.test(l)) return false; if (/font-weight\s*:\s*[0-9]{3}\s+[0-9]{3}/.test(l)) return false /* variable-font range in @font-face */; const m = /font-weight\s*:\s*([0-9]{3})\b/i.exec(l); return !!m && !M3E_WEIGHTS.has(+m[1]) } },
+  { id: 'm3e-size-offscale', sev: 'medium', msg: '字号不在 15 个 type role 内（11/12/14/16/22/24/28/32/36/45/57）', test: (l) => { if (/--md-sys-typescale/.test(l)) return false; if (/material-symbols|font-variation-settings|opsz|\bms--/.test(l)) return false /* icon optical size */; const m = /font-size\s*:\s*([0-9.]+)px/i.exec(l); return !!m && !M3E_SIZES.has(Math.round(parseFloat(m[1]))) } },
+  { id: 'm3e-uppercase', sev: 'high', msg: 'M3E 用 sentence case，禁止全大写标签', re: /text-transform\s*:\s*uppercase/i },
+  { id: 'm3e-infinite-anim', sev: 'high', msg: 'M3E 禁止无限循环动画（仅 loading 指示器例外）', re: /animation[^;{}]*infinite/i },
+  { id: 'm3e-transition-all', sev: 'high', msg: 'transition: all —— 必须指明具体属性', re: /transition\s*:\s*all\b/i },
+  { id: 'm3e-emoji', sev: 'high', msg: 'M3E 用 Material Symbols，禁止 emoji 当图标/装饰', re: /\p{Extended_Pictographic}/u },
+  { id: 'm3e-pill-card', sev: 'medium', msg: 'full 圆角只用于 FAB/chip/头像/开关，不用于卡片与区块', re: /(?:card|panel|section|dialog|modal)[^{}]*\{[^}]*border-radius\s*:\s*(?:9999|999)px/i },
+  { id: 'm3e-hardcoded-shadow', sev: 'medium', msg: '阴影应用 elevation 层级（1/3/6/8/12），不是随手写的 px', test: (l) => { if (/--md-sys-elevation/.test(l)) return false; const m = /box-shadow\s*:\s*([0-9]+)px/i.exec(l); return !!m && ![1, 3, 6, 8, 12].includes(+m[1]) } },
+]
+
+// Token compliance: a page that has colors/sizes/motion/radii but no token layer is not M3E, it is
+// decoration wearing M3E's clothes.
+export const FILE_RULES_M3E = [
+  { id: 'm3e-no-color-roles', sev: 'high', msg: '没有 --md-sys-color-* 色板：颜色不是来自 M3E role', test: (t) => /(?:#[0-9a-fA-F]{3,8}\b|rgba?\()/.test(t) && !/--md-sys-color-/.test(t) },
+  { id: 'm3e-no-type-roles', sev: 'high', msg: '没有 --md-sys-typescale-*：字号不是来自 15 个 type role', test: (t) => /font-size\s*:/.test(t) && !/--md-sys-typescale-/.test(t) },
+  { id: 'm3e-no-shape-tokens', sev: 'medium', msg: '没有 --md-sys-shape-corner-*：圆角不是来自尺度', test: (t) => /border-radius\s*:/.test(t) && !/--md-sys-shape-corner-/.test(t) },
+  { id: 'm3e-no-motion-tokens', sev: 'medium', msg: '没有 --md-sys-motion-*：动效不是来自弹簧 token', test: (t) => /transition\s*:/.test(t) && !/--md-sys-motion-/.test(t) },
+]
+
 // File-level rules: need whole-file context (mix of formats, too many tints).
 const FILE_RULES = [
   {
@@ -133,7 +166,10 @@ function normalizeFileIssues(rel, raw) {
   return kept
 }
 
-export function scanPath(root) {
+export function scanPath(root, options = {}) {
+  const profile = options.profile === 'md3e' ? 'md3e' : 'default'
+  const lineRules = profile === 'md3e' ? RULES_M3E : RULES
+  const fileRules = profile === 'md3e' ? FILE_RULES_M3E : FILE_RULES
   const files = collectFiles(root)
   const issues = []
   for (const abs of files) {
@@ -145,17 +181,18 @@ export function scanPath(root) {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i]
       if (!line || line.length > 2000) continue
-      for (const rule of RULES) {
-        if (rule.re.test(line)) raw.push({ file: rel, line: i + 1, rule: rule.id, sev: rule.sev, message: rule.msg, snippet: line.trim().slice(0, 120) })
+      for (const rule of lineRules) {
+        const hit = rule.test ? rule.test(line) : rule.re.test(line)
+        if (hit) raw.push({ file: rel, line: i + 1, rule: rule.id, sev: rule.sev, message: rule.msg, snippet: line.trim().slice(0, 120) })
       }
     }
-    for (const fr of FILE_RULES) {
+    for (const fr of fileRules) {
       if (fr.test(text)) raw.push({ file: rel, line: 1, rule: fr.id, sev: fr.sev, message: fr.msg, snippet: '' })
     }
     for (const it of normalizeFileIssues(rel, raw)) issues.push(it)
   }
   const s = scoreItems(issues)
-  return { engine: 'builtin', root, files: files.length, issueCount: issues.length, score: s.score, penalty: s.penalty, bySeverity: s.bySeverity, counts: s.counts, issues }
+  return { engine: 'builtin', profile, root, files: files.length, issueCount: issues.length, score: s.score, penalty: s.penalty, bySeverity: s.bySeverity, counts: s.counts, issues }
 }
 
 export function normalizeImpeccable(json, root) {

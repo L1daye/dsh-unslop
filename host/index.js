@@ -433,7 +433,7 @@ function detectTool(settings, hooks) {
         action: { type: 'string', enum: ['scan', 'baseline', 'compare'], description: 'scan (default) | baseline (save score) | compare (delta vs saved baseline).' },
         maxIssues: { type: 'integer', description: 'Max issues to return (default 40, max 200).' },
         render: { type: 'boolean', description: 'Also run Playwright render checks (overflow / contrast / tiny font / tap target) on a single .html target. Requires Playwright.' },
-        profile: { type: 'string', enum: ['default', 'md3e'], description: 'Rule severity profile. "md3e" down-weights bold-but-legal M3E choices (tonal gradients, pill shapes, emphasized weight, badges) so the score judges the M3E system instead of the classic neutral style.' },
+        profile: { type: 'string', enum: ['default', 'md3e'], description: 'Rule set. "default" is the neutral design standard. "md3e" swaps in Material 3 Expressive token compliance — it checks that colors come from --md-sys-color-* roles, radii from the 0/4/8/12/16/28/full scale, sizes/weights from the 15 type roles, motion from spring tokens, and flags hue-to-hue gradients, glows, uppercase, emoji, infinite animations and transition:all. Not a leniency mode: a page with no token layer scores low even if it looks bold.' },
       },
     },
     output: {
@@ -460,8 +460,11 @@ function detectTool(settings, hooks) {
       const maxIssues = Math.min(200, Math.max(1, Number.isFinite(args?.maxIssues) ? Math.trunc(args.maxIssues) : 40))
       const wantEngine = String(args?.engine || 'auto')
       const cli = wantEngine === 'builtin' ? null : which('impeccable')
+      const profile = String(args?.profile || 'default') === 'md3e' ? 'md3e' : 'default'
       let result = null
-      if (cli && (wantEngine === 'auto' || wantEngine === 'impeccable')) {
+      if (cli && (wantEngine === 'auto' || wantEngine === 'impeccable') && profile !== 'md3e') {
+        // impeccable's rule set is the *neutral* design standard; under the md3e profile we must use the
+        // M3E token-compliance rules instead, otherwise bold-but-legal M3E is penalised.
         try {
           const r = await run(cli, ['detect', target, '--json'], { timeoutMs: 120_000, signal: exec?.signal })
           if (r.code === 0 || r.code === 2) {
@@ -471,16 +474,8 @@ function detectTool(settings, hooks) {
           }
         } catch { /* fall back to builtin */ }
       }
-      if (!result) result = scanPath(target)
-      // md3e profile: bold tonal color / pills / emphasized type are legal in M3E, so they are advisory
-      // (downgraded to low) instead of high/medium penalties. The M3E audit checklist is the real judge.
-      if (String(args?.profile || 'default') === 'md3e') {
-        const LEGAL_IN_M3E = new Set(['gradient-surface', 'colored-glow', 'radial-wash', 'neon-border', 'pill-everywhere', 'badge-noise', 'heavy-weight', 'uppercase-tracked', 'glass-card', 'text-shadow'])
-        result.issues = result.issues.map((it) => LEGAL_IN_M3E.has(it.rule) ? { ...it, sev: 'low', m3eNote: 'M3E-legal if from a token' } : it)
-        const s2 = scoreItems(result.issues)
-        result.score = s2.score; result.penalty = s2.penalty; result.bySeverity = s2.bySeverity; result.counts = s2.counts; result.issueCount = result.issues.length
-        result.profile = 'md3e'
-      }
+      if (!result) result = scanPath(target, { profile })
+      if (result.engine === 'builtin') result.profile = profile
       let renderNote = null
       if (args?.render === true) {
         const st = fs.statSync(target)

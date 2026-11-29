@@ -75,6 +75,50 @@ try {
   ] }, dir)
   ok('normalizeImpeccable maps results', norm.engine === 'impeccable' && norm.issueCount === 2 && norm.score < 100, `n=${norm.issueCount} score=${norm.score}`)
   ok('normalizeImpeccable severity mapping', norm.issues[0].sev === 'high' && norm.issues[1].sev === 'low')
+
+  // ---- md3e profile: token compliance, not leniency -------------------------------------
+  const m3eDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unslop-m3e-'))
+  // A page that *looks* bold and M3E-ish but has no token layer -> must be caught.
+  const fakeM3e = `<!doctype html><html><head><style>
+.hero{background:linear-gradient(135deg,#6750a4,#7d5260);border-radius:20px;box-shadow:0 0 30px rgba(103,80,164,.6)}
+h1{font-weight:900;font-size:40px;text-transform:uppercase}
+.btn{border-radius:9999px;transition:all .3s}
+.spin{animation:spin 2s linear infinite}
+</style></head><body><div class="hero">🚀 Launch</div></body></html>`
+  // A compliant M3E page: every value traces to a token.
+  const realM3e = `<!doctype html><html><head><style>
+:root{
+--md-sys-color-primary:#1f6a4e;--md-sys-color-surface-container:#eaefea;
+--md-sys-shape-corner-medium:12px;--md-sys-typescale-title-large-size:22px;
+--md-sys-typescale-title-large-weight:400;--md-sys-motion-spatial-default-duration:400ms;
+}
+.hero{background:var(--md-sys-color-primary);border-radius:var(--md-sys-shape-corner-medium);padding:24px}
+h1{font-size:var(--md-sys-typescale-title-large-size);font-weight:var(--md-sys-typescale-title-large-weight)}
+.btn{border-radius:var(--md-sys-shape-corner-medium);transition:background-color var(--md-sys-motion-spatial-default-duration)}
+</style></head><body><div class="hero"><h1>Launch</h1><button class="btn">Go</button></div></body></html>`
+  fs.writeFileSync(path.join(m3eDir, 'fake.html'), fakeM3e)
+  fs.writeFileSync(path.join(m3eDir, 'real.html'), realM3e)
+
+  const fakeM = scanPath(path.join(m3eDir, 'fake.html'), { profile: 'md3e' })
+  ok('md3e: fake M3E (no token layer) scores low', fakeM.score < 40, `score=${fakeM.score}`)
+  ok('md3e: catches missing color roles', (fakeM.counts['m3e-no-color-roles'] || 0) >= 1)
+  ok('md3e: catches missing type roles', (fakeM.counts['m3e-no-type-roles'] || 0) >= 1)
+  ok('md3e: catches hue-to-hue gradient', (fakeM.counts['m3e-gradient-hues'] || 0) >= 1)
+  ok('md3e: catches off-scale radius (20px)', (fakeM.counts['m3e-radius-offscale'] || 0) >= 1)
+  ok('md3e: catches 900 weight', (fakeM.counts['m3e-weight-offscale'] || 0) >= 1)
+  ok('md3e: catches uppercase label', (fakeM.counts['m3e-uppercase'] || 0) >= 1)
+  ok('md3e: catches infinite animation', (fakeM.counts['m3e-infinite-anim'] || 0) >= 1)
+  ok('md3e: catches transition:all', (fakeM.counts['m3e-transition-all'] || 0) >= 1)
+  ok('md3e: catches emoji icon', (fakeM.counts['m3e-emoji'] || 0) >= 1)
+
+  const realM = scanPath(path.join(m3eDir, 'real.html'), { profile: 'md3e' })
+  ok('md3e: compliant page scores 100', realM.score === 100 && realM.issueCount === 0, `score=${realM.score} n=${realM.issueCount}`)
+  // same compliant page under the neutral profile: M3E-legal values must not be fatal there either
+  const realD = scanPath(path.join(m3eDir, 'real.html'))
+  ok('md3e page also clean under default profile', realD.score >= 90, `score=${realD.score}`)
+  // the default profile must NOT use the M3E rules (different rule set per profile)
+  ok('profiles use different rule sets', (scanPath(path.join(m3eDir, 'fake.html')).counts['m3e-no-color-roles'] || 0) === 0)
+  try { fs.rmSync(m3eDir, { recursive: true, force: true }) } catch {}
 } catch (e) {
   fail++; console.error('  FAIL exception: ' + e.message)
 } finally {
