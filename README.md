@@ -2,43 +2,54 @@
 
 # dsh-unslop
 
-把 [heydamir/unslop](https://github.com/heydamir/unslop) 接进 DeepSeek Harness。unslop 是一个把「vibecoded、一眼 AI 味」的界面改造成有设计感的界面的技能：先审计 slop（紫色渐变、发光、emoji 标签、"New ✨" 徽章、乱间距），再从产品本身定方向，按九个 pass 逐层重排。本项目把它做成一个**独立、与宿主无关的 MCP server**，再用一层很薄的 dsh 插件把它桥进来。
+把 [heydamir/unslop](https://github.com/heydamir/unslop) 接进 DeepSeek Harness，并额外并入 Google 的 **Material 3 Expressive**。unslop 是一个把「vibecoded、一眼 AI 味」的界面改造成有设计感的界面的技能：先审计 slop（紫色渐变、发光、emoji 标签、"New ✨" 徽章、乱间距），再从产品本身定方向，按九个 pass 逐层重排。本项目把它做成一个**独立、与宿主无关的 MCP server**，再用一层很薄的 dsh 插件把它桥进来。
 
-> 内核是 prompt 方法（SKILL.md + 六篇 references），执行器只有两个确定性脚本（Playwright 截图 / ffmpeg 故事视频）。因此做成 MCP 的正确切法是「**resources 按需喂 + 两个脚本包成 tool**」，而不是把几千 token 一次性灌进上下文。
+> 内核是 prompt 方法（SKILL.md + 14 篇 references），执行器是确定性脚本与检测器。做成 MCP 的正确切法是「**resources 按需喂（支持按章读取）+ 脚本包成 tool**」，而不是把几千 token 一次性灌进上下文。
 
-## 相对 dsh-rust-anything 的差异
+## 它解决什么问题
 
-参考案例 `dsh-rust-anything` 是「插件包着一个外部 CLI 二进制」：host 半启动 `rust-anything mcp`，自带 mcp-client，负责下载/校验/安装。unslop 没有二进制、没有 release、没有 MCP server——所以本项目：
+AI 生成的界面有固定的一批毛病：紫→蓝渐变、彩色发光、emoji 当图标、渐变文字、满屏 `New ✨` 徽章、`animate-pulse` 呼吸、间距随手写。靠一句"帮我弄好看点"修不掉，因为 agent 不知道"好看"的标准是什么。
 
-| 维度 | dsh-rust-anything | dsh-unslop（本项目） |
-|---|---|---|
-| 被接入的东西 | 外部 CLI 的 `mcp` 子命令 | **本项目自带的 MCP server（`mcp/server.mjs`）** |
-| 安装/下载 | GitHub release + SHA256 + cargo 回退 | **不需要**，全部随包分发，跑 Harness 自带的 Node |
-| MCP 客户端 | 自写 stdio client（通用） | 复用同一模式（`host/mcp-client.js`） |
-| 工具来源 | CLI 的 16 个 tools | server 的 4 个 tools + 2 个 host 直连工具 |
-| 资源 | 无（只有 tools） | **6 个 references 作为 MCP resources**，另可 `unslop_read` |
-| skill | 装 rust-anything 的 SKILL.md | 装 unslop 的 SKILL.md + references + scripts（整树） |
-| 重型依赖 | cargo / MSVC / NDK… | Playwright（截图）、ffmpeg（视频），**可选、按需探测** |
+这个插件给 agent 两样东西：
 
-一句话：**rust-anything 是「二进制桥」，unslop 是「自带 server 桥 + 资源库」。后者更轻，因为要接的东西本身就是文本。**
+1. **一套有标准的设计方法**，两种可选语言：
+   - **原版 unslop** —— 从产品本身定方向，按 间距→颜色→图标→文案→字体→布局→细节→视觉→动效 九个 pass 逐层重排；
+   - **Material 3 Expressive** —— Google 的 token 体系：13 音阶调色板与 color role、15 个 type role、4/8/12/16/28/full 圆角尺度、spatial/effects 弹簧动效、0–5 高度层级、完整组件规格。
+2. **一个能打分的检测器**（`unslop_detect`）：改前存基线、改后出 Δ 分，可量化到"25 → 96"；有 Playwright 时还能实测横向溢出、对比度、最小字号。
+
+## 能做什么
+
+| 能力 | 说明 |
+|---|---|
+| 审计 + 改造 | 找出每一处 slop 并标位置，按 pass 重做，保留产品功能与内容顺序 |
+| 量化前后对比 | `unslop_detect` baseline / compare，输出分数与 Δ |
+| 抓取线上页面 | `unslop_snapshot` 用 Playwright 存自包含 HTML + 截图（只有链接也能改） |
+| 渲染级验收 | `render:true` 实测溢出/对比度/字号/触控目标 |
+| 故事视频 | `unslop_story` 用 ffmpeg 生成"界面自己变好看"的 10 秒视频 |
+| 三种档位 | 关闭 / 原版 unslop / MD3E，输入框 chip 一键切，立即生效 |
 
 ## 结构
 
 ```
 dsh-unslop/
 ├─ dsh.plugin.json        插件清单（contributes.tools / mcp / skills）
-├─ package.json           exports host/index.js + mcp/server.mjs；bundle→cordis.patch.yml
+├─ package.json           exports host/client/mcp；bundle→cordis.patch.yml
 ├─ cordis.patch.yml        插入一行 host 半（id: unslop-host）
+├─ client.js              输入框设计档位 chip（关闭 / 原版 / MD3E）
 ├─ host/
-│  ├─ index.js            apply(ctx,config)：起 MCP client、注册 mcp__unslop__*、装 skill
-│  └─ mcp-client.js       零依赖 stdio MCP 客户端（initialize/tools/resources/prompts）
+│  ├─ index.js            apply(ctx,config)：MCP client、工具面、设计档位、/unslop/api 路由
+│  ├─ mcp-client.js       零依赖 stdio MCP 客户端
+│  └─ http-util.js        Bearer + loopback 围栏
 ├─ mcp/
-│  └─ server.mjs           ★ 独立 MCP server（任何 MCP 宿主都能直连）
+│  ├─ server.mjs          ★ 独立 MCP server（任何 MCP 宿主都能直连）
+│  ├─ detect.mjs          离线确定性 slop 检测（~25 条规则 + 饱和评分）
+│  └─ render-check.mjs    Playwright 渲染级 QA
 ├─ skills/unslop/
-│  ├─ SKILL.md            vendored 上游技能（CC BY 4.0，装时前置 dsh 说明）
+│  ├─ SKILL.md            vendored 上游技能（CC BY 4.0）
 │  ├─ references/*.md      signs / tokens / visuals / refs / effects / rtl
-│  └─ scripts/*.mjs        snapshot.mjs / story.mjs / story-path.mjs
-└─ tests/                 smoke.mjs（server 协议）+ hosttest.mjs（桩 ctx 桥接）
+│  ├─ references/md3e/    Material 3 Expressive 8 篇（支持按章读取）
+│  └─ scripts/*.mjs        snapshot / story / story-path
+└─ tests/                 smoke / hosttest / routetest / adversarial / detecttest
 ```
 
 ## MCP 暴露面
@@ -46,24 +57,20 @@ dsh-unslop/
 `mcp/server.mjs` 是一个真正的 MCP 端点（newline-delimited JSON-RPC 2.0 / stdio）：
 
 - **tools**
-  - `unslop_references` — 列出六篇 references 的一句话摘要（只读）
-  - `unslop_read {name}` — 读取其中一篇全文（signs 是审计清单，tokens 是精确数值）
+  - `unslop_references` — 列出全部 references 的一句话摘要（只读）
+  - `unslop_read {name, outline?, section?}` — 读一篇；`outline:true` 列章节与 token 成本，`section` 只读某一章
   - `unslop_snapshot {url,out,...}` — 用 Playwright 抓 live 页面存自包含 HTML + 截图
   - `unslop_story {storyHtml,out?}` — 用 ffmpeg 渲染方形故事视频
-- **resources**：`unslop://reference/<signs|tokens|visuals|refs|effects|rtl>`（懒加载）
-- **prompts**：`unslop {target,mode}` — audit → direction → nine passes 的编排 prompt
+- **resources**：`unslop://reference/<name>`（懒加载，共 14 篇：6 篇 unslop + 8 篇 md3e）
+- **prompts**：`unslop {target,language,mode}` — 按语言分支的 audit → direction → nine passes 编排 prompt
 
-在 dsh 里，四个 tool 注册为 `mcp__unslop__*`；resources 通过 `unslop_read` 也能读（dsh 的工具注册表只吃 tools）。另有三个 host 直连工具：`unslop_status`（探测）、`unslop_deps`（检查/安装 Playwright、ffmpeg）、`unslop_surface`（读取/切换工具面）。
+在 dsh 里，四个 tool 注册为 `mcp__unslop__*`；resources 通过 `unslop_read` 也能读（dsh 的工具注册表只吃 tools）。另有四个 host 直连工具：`unslop_status`（探测）、`unslop_deps`（检查/安装 Playwright、ffmpeg）、`unslop_surface`（工具面）、`unslop_mode`（设计档位）、`unslop_detect`（量化检测）。
 
-## 输入框「工具面」chip
+## 输入框 chip
 
-和 dsh-rust-anything 一样，输入框左侧有一个 chip：`● unslop 核心 2/4 ▾`。点开可在 `关闭 / 核心 / 全部` 之间切换这轮对话里 `mcp__unslop__*` 的工具面：
+输入框左侧有一个 chip：`● unslop MD3E 4/4 ▾`。点开切换**设计语言**（详见下一节）：`关闭 / 原版 / MD3E`。
 
-- `关闭`（off）——不注册任何 unslop MCP 工具；
-- `核心`（core）——只留 `unslop_references / unslop_read`（只读研究，最省上下文）；
-- `全部`（all）——加上 `unslop_snapshot / unslop_story`（默认）。
-
-选择写入 `<DSH_HOME>/plugins-data/unslop/bridge.json`，**立即重注册工具、无需重启**。chip 通过 Host 半的 `/unslop/api/{token,surface}` 路由读写（每进程随机 Bearer + loopback 围栏）。也可以直接调 `unslop_surface {surface:"core"}`。
+选择写入 `<DSH_HOME>/plugins-data/unslop/design.json` + skill 的 `MODE.md`，**立即生效、无需重启**。chip 通过 Host 半的 `/unslop/api/{token,mode}` 路由读写（每进程随机 Bearer + loopback 围栏）。也可以直接调 `unslop_mode {mode:"md3e"}`。
 
 ## 设计档位：关闭 / 原版 unslop / MD3E
 
@@ -138,7 +145,7 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 
 | DSH 客户端 | 平台 | 状态 |
 |---|---|---|
-| `0.2.2-rc.1` | Windows | ✅ 本机实测：Host 半 / 3 个 `unslop_*` 工具 / `/unslop/api/*` 路由 / 输入框 chip 均与该版本已跑的 rust-anything 同一套内部接口 |
+| `0.2.2-rc.1` | Windows | ✅ 本机实测：Host 半 / 5 个 `unslop_*` 工具 / `/unslop/api/*` 路由 / 输入框 chip 均与该版本已跑的 rust-anything 同一套内部接口 |
 | `0.2.2-rc.3` | Windows | ✅ 端到端验证（Host + MCP + skill + chip） |
 
 插件依赖若干净内部接口：`ctx.tools.register`、`ctx.inject(['webServer'])` / `webServer.register({kind:'exact'})`、`ctx.workingDirectory`、`ctx.slots.inject('conversation.input.left', …)`、`window.__ModuleLoader__.load`。DSH 升级可能改变它们——升级后先跑 `npm test` 再看 `unslop_status`。
