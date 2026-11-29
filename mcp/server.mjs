@@ -27,29 +27,42 @@ const REF_DIR = path.join(SKILL_DIR, 'references')
 const SCRIPT_DIR = path.join(SKILL_DIR, 'scripts')
 
 const PROTOCOL_VERSION = '2025-06-18'
-const SERVER_INFO = { name: 'unslop', version: '0.1.4' }
+const SERVER_INFO = { name: 'unslop', version: '0.2.0' }
 const NODE = process.execPath
 
 // ---- reference catalog -------------------------------------------------------------------
 // One line each on purpose: unslop_read streams the body, the catalog never preloads it.
+// `rel` is the file under references/; the original unslop docs sit flat, the M3E set in md3e/.
 const REFERENCES = {
-  signs: 'The audit checklist: every tell of AI slop (gradients, glows, emoji, shouty copy, uneven spacing) with where it lives.',
-  tokens: 'Exact values for every pass: the 4px space scale, neutral ramps, type families, radii, durations, easings.',
-  visuals: 'How to pick the subject of a hero image, the prompt recipe, and how to place it. Read before the Visuals pass.',
-  refs: 'Finished examples to learn composition, light, restraint and moment placement from (subject only, never copy the layout).',
-  effects: 'Code treatments such as drawing an image in glyphs — advanced visual effects that ship as real code.',
-  rtl: 'Right-to-left rules for Arabic, Persian, Urdu and Hebrew. Its rules win where they differ from the passes.',
+  signs: { rel: 'signs.md', summary: 'The audit checklist: every tell of AI slop (gradients, glows, emoji, shouty copy, uneven spacing) with where it lives.' },
+  tokens: { rel: 'tokens.md', summary: 'Exact values for every pass: the 4px space scale, neutral ramps, type families, radii, durations, easings.' },
+  visuals: { rel: 'visuals.md', summary: 'How to pick the subject of a hero image, the prompt recipe, and how to place it. Read before the Visuals pass.' },
+  refs: { rel: 'refs.md', summary: 'Finished examples to learn composition, light, restraint and moment placement from (subject only, never copy the layout).' },
+  effects: { rel: 'effects.md', summary: 'Code treatments such as drawing an image in glyphs — advanced visual effects that ship as real code.' },
+  rtl: { rel: 'rtl.md', summary: 'Right-to-left rules for Arabic, Persian, Urdu and Hebrew. Its rules win where they differ from the passes.' },
+  // Material 3 Expressive set (design mode = md3e). Read 00-overview first.
+  'md3e-overview': { rel: 'md3e/00-overview.md', summary: 'M3E in one page: the token-system idea, the expressive-vs-slop guardrail, and how the nine passes map onto M3E.' },
+  'md3e-color': { rel: 'md3e/01-color.md', summary: 'Dynamic color: 5 key colors, 13-tone palettes, every color role, light/dark mapping, contrast, and the no-gradient rule.' },
+  'md3e-typography': { rel: 'md3e/02-typography.md', summary: 'The 15 type roles with sizes/line-height/weight/tracking, the emphasized styles, role choice table, and typography rules.' },
+  'md3e-shape': { rel: 'md3e/03-shape.md', summary: 'Corner radius scale (4/8/12/16/28/full), shape morphing between named tokens, nested radius math, and shape anti-slop rules.' },
+  'md3e-motion': { rel: 'md3e/04-motion.md', summary: 'Physics spring tokens (spatial/effects), expressive vs standard schemes, damping/stiffness values, CSS fallbacks, reduced motion.' },
+  'md3e-components': { rel: 'md3e/05-components.md', summary: 'Buttons, FAB menu, cards, chips, app bars, toolbars, navigation, lists, dialogs, sheets, progress, selection controls, state layers.' },
+  'md3e-layout': { rel: 'md3e/06-layout-elevation.md', summary: 'Window size classes, 4/8dp grid, elevation levels 0-5 with shadows, tonal elevation, density, panes, dark theme.' },
+  'md3e-audit': { rel: 'md3e/07-audit-checklist.md', summary: 'The M3E pass/fail checklist per pass, plus the expressive-vs-slop 3-question test and quick red flags.' },
 }
 
 // ---- helpers ----------------------------------------------------------------------------
 function readReference(name) {
   const key = String(name || '').replace(/\.md$/i, '').trim().toLowerCase()
-  if (!Object.prototype.hasOwnProperty.call(REFERENCES, key)) {
+    .replace(/^md3e\//, 'md3e-')            // md3e/01-color -> md3e-01-color
+    .replace(/^md3e-0?(\d+)-/, 'md3e-')    // md3e-01-color -> md3e-color
+  const entry = Object.prototype.hasOwnProperty.call(REFERENCES, key) ? REFERENCES[key] : null
+  if (!entry) {
     const names = Object.keys(REFERENCES).join(', ')
     throw new Error(`unknown reference "${name}"; available: ${names}`)
   }
-  const file = path.join(REF_DIR, `${key}.md`)
-  if (!fs.existsSync(file)) throw new Error(`reference ${key}.md is missing from the package`)
+  const file = path.join(REF_DIR, entry.rel)
+  if (!fs.existsSync(file)) throw new Error(`reference ${key} is missing from the package`)
   return { key, file, text: fs.readFileSync(file, 'utf8') }
 }
 
@@ -125,10 +138,10 @@ const TOOLS = [
   },
   {
     name: 'unslop_read',
-    description: 'Read one unslop reference document in full (markdown). name is one of: signs, tokens, visuals, refs, effects, rtl. signs is the audit checklist; tokens holds the exact spacing/color/type values.',
+    description: 'Read one unslop reference document in full (markdown). names: signs, tokens, visuals, refs, effects, rtl (original unslop), or md3e-overview, md3e-color, md3e-typography, md3e-shape, md3e-motion, md3e-components, md3e-layout, md3e-audit (Material 3 Expressive).',
     inputSchema: {
       type: 'object',
-      properties: { name: { type: 'string', description: 'Reference to read: signs | tokens | visuals | refs | effects | rtl' } },
+      properties: { name: { type: 'string', description: 'Reference to read: signs | tokens | visuals | refs | effects | rtl | md3e-overview | md3e-color | md3e-typography | md3e-shape | md3e-motion | md3e-components | md3e-layout | md3e-audit' } },
       required: ['name'],
       additionalProperties: false,
     },
@@ -181,7 +194,7 @@ async function callTool(name, args, signal) {
   switch (name) {
     case 'unslop_references': {
       const lines = ['unslop references — call unslop_read {name} for the full text:', '']
-      for (const [key, summary] of Object.entries(REFERENCES)) lines.push(`- ${key}: ${summary}`)
+      for (const [key, entry] of Object.entries(REFERENCES)) lines.push(`- ${key}: ${entry.summary}`)
       return toolResult(lines.join('\n'))
     }
     case 'unslop_read': {
@@ -231,9 +244,10 @@ async function callTool(name, args, signal) {
 const PROMPTS = [
   {
     name: 'unslop',
-    description: 'Run the unslop workflow on a screen: audit the slop, set a direction, fix it in nine passes, and never lose the product.',
+    description: 'Run the unslop workflow on a screen: audit, set a direction, fix it in nine passes, and never lose the product. Two design languages: the original unslop method, or Material 3 Expressive (md3e).',
     arguments: [
       { name: 'target', description: 'The screen, file, folder or URL to unslop.', required: false },
+      { name: 'language', description: 'unslop | md3e (default: the active design mode).', required: false },
       { name: 'mode', description: 'heavy | light | auto (default auto).', required: false },
     ],
   },
@@ -243,22 +257,42 @@ function getPrompt(name, args) {
   const a = args && typeof args === 'object' ? args : {}
   const target = a.target ? String(a.target) : 'the screen the user pointed at'
   const mode = a.mode ? String(a.mode) : 'auto'
-  const text = [
-    `You are about to unslop ${target} (mode: ${mode}). Follow heydamir/unslop.`,
-    '',
-    '1. Look at the screen: find the file(s) that render it. If it is only a live URL, call unslop_snapshot to save a self-contained copy and a screenshot, then work on the copy.',
-    '2. Audit: call unslop_read {name:"signs"} and list every slop sign you find, one line each with where it lives.',
-    '3. Decide how much to change from the audit: heavy slop -> full process; light slop -> polish only; no slop -> say so and stop.',
-    '4. Set the direction in five lines (product, character, world, moments, signature) and show the audit + direction to the user before editing.',
-    '5. Fix in nine passes in order: spacing, color, icons, copy, type, layout, details, visuals, motion. Read unslop_read {name:"tokens"} for exact values, and visuals/refs before the Visuals pass.',
-    '6. Check against the audit, render again (unslop_snapshot), and fix anything still on the list.',
-    '7. Report the direction, a few lines per pass, and any image prompt. Only build a story video (unslop_story) when the user asks.',
-    '',
-    'Keep the product: features, content and section order stay. Keep the CC BY credit: unslop by Damir Sokolovsky (@heydamir).',
-  ].join('\n')
+  const language = a.language === 'md3e' ? 'md3e' : a.language === 'unslop' ? 'unslop' : null
+  const lines = [`You are about to unslop ${target} (mode: ${mode}${language ? `, language: ${language}` : ''}).`]
+
+  if (language === 'md3e') {
+    lines.push(
+      '',
+      'Design language: **Material 3 Expressive**. Follow the md3e reference set, not the generic signs.md.',
+      '1. Confirm the active mode with unslop_status (mode should be "md3e"). Read unslop_read {name:"md3e-overview"} first.',
+      '2. Look at the screen: find the file(s) that render it. For a live URL only, unslop_snapshot to a self-contained copy + screenshot.',
+      '3. Audit with unslop_read {name:"md3e-audit"} — every item is a pass/fail against a token, not a taste call.',
+      '4. Read the sections you will touch before editing: md3e-color, md3e-typography, md3e-shape, md3e-motion, md3e-components, md3e-layout.',
+      '5. Fix in nine passes in order: spacing, color, icons, copy, type, layout, details, visuals, motion — using M3E values.',
+      '6. Run the expressive-vs-slop 3-question test on every bold decision (token? job? repeatable?). If any is no, remove it.',
+      '7. Re-check with md3e-audit, render again (unslop_snapshot), and quantify with unslop_detect {action:"compare", profile:"md3e"}.',
+      '8. Report: the palette/seed chosen, the type roles used, the shape/elevation/motion tokens, and what changed per pass.',
+      '',
+      'Hard rules: colors only from roles/tonal palettes (no hue-to-hue gradients, no glows); type only from the 15 roles; radius only from the scale; motion only from the spring tokens; one primary action. Keep features, content and section order.',
+    )
+  } else {
+    lines.push(
+      '',
+      '1. Look at the screen: find the file(s) that render it. If it is only a live URL, call unslop_snapshot to save a self-contained copy and a screenshot, then work on the copy.',
+      '2. Audit: call unslop_read {name:"signs"} and list every slop sign you find, one line each with where it lives.',
+      '3. Decide how much to change from the audit: heavy slop -> full process; light slop -> polish only; no slop -> say so and stop.',
+      '4. Set the direction in five lines (product, character, world, moments, signature) and show the audit + direction to the user before editing.',
+      '5. Fix in nine passes in order: spacing, color, icons, copy, type, layout, details, visuals, motion. Read unslop_read {name:"tokens"} for exact values, and visuals/refs before the Visuals pass.',
+      '6. Check against the audit, render again (unslop_snapshot), and fix anything still on the list.',
+      '7. Quantify with unslop_detect {action:"compare"} and report the delta.',
+      '8. Report the direction, a few lines per pass, and any image prompt. Only build a story video (unslop_story) when the user asks.',
+      '',
+      'Keep the product: features, content and section order stay. Keep the CC BY credit: unslop by Damir Sokolovsky (@heydamir).',
+    )
+  }
   return {
     description: PROMPTS[0].description,
-    messages: [{ role: 'user', content: { type: 'text', text } }],
+    messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
   }
 }
 
@@ -331,10 +365,10 @@ async function handle(message) {
       }
       case 'resources/list':
         return reply(id, {
-          resources: Object.entries(REFERENCES).map(([key, summary]) => ({
+          resources: Object.entries(REFERENCES).map(([key, entry]) => ({
             uri: `unslop://reference/${key}`,
             name: `unslop ${key}`,
-            description: summary,
+            description: entry.summary,
             mimeType: 'text/markdown',
           })),
         })

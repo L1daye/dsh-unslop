@@ -1,11 +1,13 @@
 // dsh-unslop — Client half.
 //
-// One composer chip in the input row ("unslop  核心 2/4 ▾"), modelled on dsh-rust-anything's
-// tool-surface chip. It reads and switches which mcp__unslop__* tools this session carries, via the
-// Host half's authenticated routes (/unslop/api/{token,surface}). No sidebar page, just the toggle.
+// One composer chip ("● unslop  原本  4/4 ▾") that switches the DESIGN LANGUAGE tier:
+//   关闭 (off)    — no design guidance, MCP tools switched off
+//   原本 (unslop) — the original unslop method (signs.md + tokens.md, nine passes)
+//   MD3E (md3e)   — Material 3 Expressive: full md3e reference set (color roles, 15 type roles,
+//                   shape scale, spring motion, components, layout, audit checklist)
 //
-// The chip is a plain React component registered on the `conversation.input.left` slot; it never
-// touches the DOM outside its own tree and uses the Harness theme tokens with plain fallbacks.
+// The chip talks to the Host half's authenticated routes (/unslop/api/{token,mode}); a switch writes
+// design.json + MODE.md and re-registers the tool surface immediately (no restart).
 
 window.__ModuleLoader__.load({
   id: 'dsh-unslop',
@@ -14,10 +16,8 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const TOKEN_ROUTE = '/unslop/api/token'
-    const SURFACE_ROUTE = '/unslop/api/surface'
+    const MODE_ROUTE = '/unslop/api/mode'
 
-    // Bearer bootstrap: the token route sits behind DSH connection admission + loopback, so no user
-    // input is involved. A rotated token (plugin reload) shows up as one 401, which re-bootstraps.
     let tokenPromise = null
     function fetchToken() {
       if (!tokenPromise) {
@@ -50,11 +50,15 @@ window.__ModuleLoader__.load({
       body: JSON.stringify(body || {}),
     }).then((response) => response.json())
 
-    const TIERS = [['off', '关闭'], ['core', '核心'], ['all', '全部']]
-    const labelOf = (tier) => { const found = TIERS.find((x) => x[0] === tier); return found ? found[1] : tier }
+    const MODES = [['off', '关闭'], ['unslop', '原本'], ['md3e', 'MD3E']]
+    const labelOf = (mode) => { const found = MODES.find((x) => x[0] === mode); return found ? found[1] : mode }
+    const TITLES = {
+      off: '关闭：不套用任何设计语言，unslop 工具也会下线',
+      unslop: '原本 unslop：signs.md 审计 + tokens.md 取值 + 九个 pass',
+      md3e: 'MD3E：Material 3 Expressive（色板角色 / 15 个字体角色 / 形状尺度 / 弹簧动效 / 组件 / 布局）',
+    }
 
     function Chip() {
-      // A throwing slot render disappears silently in the host; show the reason instead.
       try { return ChipInner() } catch (error) {
         return h('span', { style: { fontSize: '11px', color: '#e06060' } }, 'unslop: ' + String(error && error.message ? error.message : error))
       }
@@ -64,36 +68,37 @@ window.__ModuleLoader__.load({
       const [state, setState] = React.useState(null)
       const [open, setOpen] = React.useState(false)
       const load = React.useCallback(() => {
-        getJson(SURFACE_ROUTE).then(setState).catch(() => setState({ surface: 'unknown' }))
+        getJson(MODE_ROUTE).then(setState).catch(() => setState({ mode: 'unknown' }))
       }, [])
       React.useEffect(() => {
         load()
         const timer = setInterval(load, 20_000)
         return () => clearInterval(timer)
       }, [load])
-      const surface = state && state.surface ? state.surface : 'all'
+      const mode = state && state.mode ? state.mode : 'unslop'
       const tools = state && (state.mcpTools || state.mcp) ? (state.mcpTools || state.mcp) : null
       const pick = (tier) => {
         setOpen(false)
-        postJson(SURFACE_ROUTE, { surface: tier }).then(setState).catch(() => {})
+        postJson(MODE_ROUTE, { mode: tier }).then(setState).catch(() => {})
       }
       return h('div', { className: 'dsh-us-chip-wrap' },
         h('button', {
           type: 'button',
-          className: `dsh-us-chip${surface === 'off' ? ' is-off' : ' is-on'}${open ? ' is-open' : ''}`,
-          title: 'unslop 工具面：决定这轮对话里 mcp__unslop__* 有多少个工具',
+          className: `dsh-us-chip${mode === 'off' ? ' is-off' : mode === 'md3e' ? ' is-md3e' : ' is-on'}${open ? ' is-open' : ''}`,
+          title: TITLES[mode] || 'unslop 设计档位',
           onClick: () => setOpen((value) => !value),
         },
         h('span', { className: 'dsh-us-dot', 'aria-hidden': 'true' }),
         h('span', { className: 'dsh-us-label' }, 'unslop'),
-        h('span', { className: 'dsh-us-tier' }, labelOf(surface)),
+        h('span', { className: 'dsh-us-tier' }, labelOf(mode)),
         tools ? h('span', { className: 'dsh-us-count' }, `${tools.visible}/${tools.total}`) : null,
         h('span', { className: `dsh-us-caret${open ? ' is-open' : ''}`, 'aria-hidden': 'true' }, '▾')),
         open ? h('div', { className: 'dsh-us-menu' },
-          TIERS.map(([tier, label]) => h('button', {
+          MODES.map(([tier, label]) => h('button', {
             key: tier,
             type: 'button',
-            className: `dsh-us-item${tier === surface ? ' is-on' : ''}`,
+            className: `dsh-us-item${tier === mode ? ' is-on' : ''}`,
+            title: TITLES[tier],
             onClick: () => pick(tier),
           }, label))) : null)
     }
@@ -107,6 +112,8 @@ window.__ModuleLoader__.load({
 .dsh-us-chip:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
 .dsh-us-chip.is-on { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
 .dsh-us-chip.is-on .dsh-us-dot { background: var(--dsw-alias-state-warn-primary); }
+.dsh-us-chip.is-md3e { color: #7c5cff; border-color: #7c5cff; }
+.dsh-us-chip.is-md3e .dsh-us-dot { background: #7c5cff; }
 .dsh-us-chip.is-off { color: var(--dsw-alias-label-secondary); border-color: var(--dsw-alias-border-l2); opacity: .7; }
 .dsh-us-chip.is-off .dsh-us-dot { background: var(--dsw-alias-state-idle-primary); }
 .dsh-us-chip.is-open { background: var(--dsw-alias-bg-layer-2); }
@@ -116,7 +123,7 @@ window.__ModuleLoader__.load({
 .dsh-us-count { opacity: .7; font-variant-numeric: tabular-nums; }
 .dsh-us-caret { font-size: 9px; opacity: .7; line-height: 1; transition: transform .12s ease; }
 .dsh-us-caret.is-open { transform: rotate(180deg); }
-.dsh-us-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 40; min-width: 120px; padding: 5px;
+.dsh-us-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 40; min-width: 132px; padding: 5px;
   border-radius: 9px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
   background: var(--dsh-surface, rgba(28,28,30,.98)); box-shadow: 0 8px 26px rgba(0,0,0,.35); display: flex; flex-direction: column; }
 .dsh-us-item { font: inherit; font-size: 12px; text-align: left; padding: 6px 9px; border-radius: 6px;
@@ -128,7 +135,6 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       apply(ctx) {
-        // The composer chip lives outside any page tree, so install the stylesheet once on the document.
         try {
           if (typeof document !== 'undefined' && !document.getElementById('dsh-unslop-styles')) {
             const style = document.createElement('style')
@@ -140,7 +146,7 @@ window.__ModuleLoader__.load({
         const slots = ctx.slots
         slots.inject('conversation.input.left', () => slots.register({
           name: 'conversation.input.left',
-          id: 'dsh-unslop/surface',
+          id: 'dsh-unslop/mode',
           order: 88,
           label: () => 'unslop',
         }, Chip))

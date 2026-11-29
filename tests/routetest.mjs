@@ -31,9 +31,9 @@ const ctx = {
 apply(ctx, { installSkillOnBoot: false })
 
 const deadline = Date.now() + 15000
-while (Date.now() < deadline && (routes.size < 3 || tools.size < 8)) await new Promise((r) => setTimeout(r, 100))
+while (Date.now() < deadline && (routes.size < 4 || tools.size < 9)) await new Promise((r) => setTimeout(r, 100))
 ok('routes registered', routes.has('/unslop/api/token') && routes.has('/unslop/api/surface'), [...routes.keys()].join(','))
-ok('mcp tools registered before surface checks', tools.size === 8, String(tools.size))
+ok('mcp tools registered before surface checks', tools.size === 9, String(tools.size))
 
 function call(handler, { method = 'GET', headers = {}, body } = {}) {
   return new Promise((resolve) => {
@@ -70,6 +70,23 @@ try {
 
   const setAll = await call(routes.get('/unslop/api/surface'), { method: 'POST', headers: auth, body: { surface: 'all' } })
   ok('surface POST all -> visible 4', setAll.json.mcp.visible === 4)
+
+  // design mode: three tiers, and "off" also takes the MCP tools down
+  const modeGet = await call(routes.get('/unslop/api/mode'), { headers: auth })
+  ok('mode GET -> 200', modeGet.status === 200 && Array.isArray(modeGet.json.modes) && modeGet.json.modes.length === 3, JSON.stringify(modeGet.json.modes))
+  ok('mode default is unslop', modeGet.json.mode === 'unslop', String(modeGet.json.mode))
+
+  const toMd3e = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'md3e' } })
+  ok('mode POST md3e -> 200', toMd3e.status === 200 && toMd3e.json.mode === 'md3e')
+  ok('md3e keeps tools visible', toMd3e.json.mcp.visible === 4, JSON.stringify(toMd3e.json.mcp))
+  const modeFile = await call(routes.get('/unslop/api/mode'), { headers: auth })
+  ok('mode persists md3e', modeFile.json.mode === 'md3e')
+
+  const toOff = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'off' } })
+  ok('mode off -> tools hidden', toOff.json.mcp.visible === 0, JSON.stringify(toOff.json.mcp))
+  const badMode = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'nope' } })
+  ok('mode POST invalid -> 400', badMode.status === 400)
+  await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'unslop' } })
 
   const badHost = await call(routes.get('/unslop/api/surface'), { headers: { host: 'evil.example.com', authorization: `Bearer ${tok.json.token}` } })
   ok('non-loopback host -> 403', badHost.status === 403)

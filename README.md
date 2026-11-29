@@ -65,6 +65,26 @@ dsh-unslop/
 
 选择写入 `<DSH_HOME>/plugins-data/unslop/bridge.json`，**立即重注册工具、无需重启**。chip 通过 Host 半的 `/unslop/api/{token,surface}` 路由读写（每进程随机 Bearer + loopback 围栏）。也可以直接调 `unslop_surface {surface:"core"}`。
 
+## 设计档位：关闭 / 原本 / MD3E
+
+输入框左侧的 chip（或 `unslop_mode` 工具）切换三种**设计语言**：
+
+| 档位 | 行为 |
+|---|---|
+| **关闭**（off） | 不套用任何设计语言，同时下线 `mcp__unslop__*` 工具 |
+| **原本**（unslop，默认） | 原始 unslop 方法：`signs.md` 审计 → `tokens.md` 取值 → 九个 pass |
+| **MD3E**（md3e） | **Material 3 Expressive**：完整的 8 篇 md3e 参考（色板角色、15 个字体角色、形状尺度、弹簧动效、组件、布局、审计清单） |
+
+切换会写 `design.json` + skill 目录下的 `MODE.md`，并**立即重注册工具面**（无需重启）。skill 的 SKILL.md 前言要求模型先读 `MODE.md`，因此换档只重写一个小文件。
+
+MD3E 参考（`unslop_read` 的名字）：
+`md3e-overview`（总览与"表达 vs slop"边界）、`md3e-color`（动态色/13 音阶/角色/明暗映射）、
+`md3e-typography`（15 个 type role + emphasized）、`md3e-shape`（4/8/12/16/28/full + 形变）、
+`md3e-motion`（spatial/effects 弹簧、Expressive/Standard、CSS 回退）、`md3e-components`（按钮/FAB/card/chip/导航/列表/对话框等）、
+`md3e-layout`（窗口尺寸类/网格/高度层级/密度/深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）。
+
+MD3E 模式下 `unslop_detect` 用 `profile:"md3e"`：把 M3E 合法的"粗体"（色调渐变、pill、强调字重、徽章等）降为提示项，避免用中性风格的标准误杀 M3E。
+
 ## 量化检测 `unslop_detect`（可选 impeccable）
 
 一个**离线、确定性**的 slop 检测器，给界面打 **0–100 分**（越高越干净）并列出问题（`file:line` + 规则 + 说明），让"改前改后到底好多少"变成可量化：

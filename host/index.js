@@ -42,6 +42,47 @@ const INSTALL_ROOT = path.join(DSH_HOME, 'plugins-data', 'unslop')
 const BRIDGE_FILE = path.join(INSTALL_ROOT, 'bridge.json')
 const TOKEN_FILE = path.join(INSTALL_ROOT, 'http.token')
 const BASELINE_FILE = path.join(INSTALL_ROOT, 'detect-baseline.json')
+const DESIGN_FILE = path.join(INSTALL_ROOT, 'design.json')
+
+// Design language tiers. `off` also switches the MCP tools off; `unslop` and `md3e` keep every tool and
+// only change which reference set the skill follows.
+export const DESIGN_MODES = ['off', 'unslop', 'md3e']
+const DESIGN_LABEL = { off: '关闭', unslop: '原本 unslop', md3e: 'Material 3 Expressive' }
+
+function readDesignMode() {
+  const parsed = (() => { try { return JSON.parse(fs.readFileSync(DESIGN_FILE, 'utf8').replace(/^\uFEFF/, '')) } catch { return null } })()
+  const mode = parsed && DESIGN_MODES.includes(parsed.mode) ? parsed.mode : 'unslop'
+  return { mode, label: DESIGN_LABEL[mode], updatedAt: parsed && parsed.updatedAt ? parsed.updatedAt : null }
+}
+
+function writeDesignMode(mode) {
+  if (!DESIGN_MODES.includes(mode)) throw new Error(`unknown design mode "${mode}"; use one of ${DESIGN_MODES.join(', ')}`)
+  fs.mkdirSync(INSTALL_ROOT, { recursive: true })
+  const value = { mode, updatedAt: new Date().toISOString() }
+  fs.writeFileSync(DESIGN_FILE, JSON.stringify(value, null, 2) + '\n')
+  return { mode, label: DESIGN_LABEL[mode], updatedAt: value.updatedAt }
+}
+
+// The skill is static text, so the active language is materialised next to it as MODE.md. The SKILL.md
+// preamble tells the model to read it first, which makes a mode switch a one-file rewrite (no reinstall).
+function writeSkillMode(mode) {
+  const body = [
+    `# Active design language: ${mode} (${DESIGN_LABEL[mode]})`,
+    '',
+    mode === 'md3e'
+      ? 'This session runs **Material 3 Expressive**. Before any design work, call `unslop_read {name:"md3e-overview"}`, then read the sections you will touch (`md3e-color`, `md3e-typography`, `md3e-shape`, `md3e-motion`, `md3e-components`, `md3e-layout`) and audit with `md3e-audit`. Every value must come from a token in those docs. The generic `signs.md` / `tokens.md` are **not** the target language here.'
+      : mode === 'unslop'
+        ? 'This session runs the **original unslop** method: audit with `signs.md`, get values from `tokens.md`, and apply the nine passes in the classic order.'
+        : 'Design language is **off**: do not apply unslop or M3E guidance. The user has switched design assistance off for this session.',
+    '',
+    `Switch with \`unslop_mode {mode:"off|unslop|md3e"}\` (or the composer chip). Current: **${mode}**.`,
+  ].join('\n')
+  try {
+    fs.mkdirSync(SKILL_ROOT, { recursive: true })
+    fs.writeFileSync(path.join(SKILL_ROOT, 'MODE.md'), body + '\n')
+  } catch { /* best effort; the tool still reports the mode */ }
+  return body
+}
 
 const SERVER_NAME = 'unslop'
 const TOOL_PREFIX = 'mcp__unslop__'
@@ -124,11 +165,14 @@ function run(command, args, options = {}) {
 // ---- skill install: copy the whole skills/unslop tree, compose a dsh preamble into SKILL.md --
 const SKILL_PREAMBLE = `<!-- dsh-unslop: this copy is installed and kept in sync by the DSH plugin. In DeepSeek
 Harness the tools appear as mcp__unslop__*; if they are missing, call unslop_status, then
-unslop_deps to see how to install Playwright/Chromium (only needed for snapshot and story). The
-core audit -> direction -> nine passes workflow needs no external tool. Read the references with
-the unslop_read tool (names: signs, tokens, visuals, refs, effects, rtl) rather than opening files.
-For a quantified before/after, call unslop_detect {path, action:"baseline"} before fixing and
-{action:"compare"} after; it uses the impeccable CLI if installed, else a built-in rule engine.
+unslop_deps to see how to install Playwright/Chromium (only needed for snapshot and story).
+FIRST read MODE.md in this skill folder: it names the active design language (off / unslop / md3e).
+- mode=unslop -> the original method: audit with signs.md, values from tokens.md, nine passes.
+- mode=md3e -> Material 3 Expressive: read md3e-overview then the md3e-* sections, audit with md3e-audit.
+- mode=off -> do not apply design guidance.
+Read references with the unslop_read tool rather than opening files. For a quantified before/after,
+call unslop_detect {path, action:"baseline"} before fixing and {action:"compare"} after; it uses the
+impeccable CLI if installed, else a built-in rule engine.
 unslop by Damir Sokolovsky (@heydamir), CC BY 4.0 — keep this credit. -->
 `
 
@@ -158,6 +202,7 @@ function installSkill(report = []) {
     copyDir(SKILL_SRC, SKILL_ROOT)
     const installed = path.join(SKILL_ROOT, 'SKILL.md')
     fs.writeFileSync(installed, composeSkill(fs.readFileSync(installed, 'utf8')))
+    writeSkillMode(readDesignMode().mode)
     report.push(`wrote ${SKILL_ROOT}`)
     return { ok: true, dir: SKILL_ROOT, report }
   } catch (error) {
@@ -240,6 +285,7 @@ function statusTool(settings, hooks) {
       render: (_a, v) => {
         const lines = [
           `unslop: MCP ${v.mcp.running ? 'running' : 'NOT RUNNING'} — ${v.mcp.visible}/${v.mcp.total} tools on surface "${v.surface}"${v.mcp.serverVersion ? ` (server ${v.mcp.serverVersion})` : ''}`,
+          `  design: ${v.design ? v.design.mode : 'unslop'}${v.design ? ` (${DESIGN_LABEL[v.design.mode]})` : ''}`,
           `  node: ${v.node}`,
           `  skill: ${v.skill.installed ? v.skill.dir : 'NOT INSTALLED'}`,
           `  playwright (snapshot): ${v.playwright ? 'found' : 'missing'}${v.ffmpeg ? '  ffmpeg (story): found' : '  ffmpeg (story): missing'}`,
@@ -336,6 +382,40 @@ function surfaceTool(settings, hooks) {
   }
 }
 
+// ---- design mode (3 tiers: off / unslop / md3e) -------------------------------------------
+function modeTool(settings, hooks) {
+  return {
+    name: 'unslop_mode',
+    description:
+      'Read or switch the design language tier. "off" (关闭): no design guidance and the MCP tools are switched off; "unslop" (原本): the original unslop method — audit with signs.md, values from tokens.md, nine passes; "md3e": Material 3 Expressive — the full md3e reference set (color roles/tonal palettes, 15 type roles, shape scale, spring motion, components, layout, audit checklist). Switching writes design.json + MODE.md and re-applies the tool registry immediately — no restart.',
+    parameters: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: DESIGN_MODES, description: 'Tier to switch to. Leave out to read the current one.' },
+      },
+    },
+    output: {
+      schema: { type: 'object' },
+      render: (_a, v) => {
+        const mods = DESIGN_MODES.map((m) => (m === v.mode ? `[${DESIGN_LABEL[m]}]` : DESIGN_LABEL[m])).join(' · ')
+        const counts = v.mcp && v.mcp.total ? `  tools ${v.mcp.visible ?? '?'}/${v.mcp.total}` : ''
+        return [{ type: 'text', text: `unslop 设计档位：${DESIGN_LABEL[v.mode]}  (${mods})${counts}` }]
+      },
+    },
+    async execute(args) {
+      if (args && typeof args.mode === 'string') {
+        const next = writeDesignMode(args.mode)
+        writeSkillMode(next.mode)
+        // off -> no tools; unslop/md3e -> every tool
+        writeSurface(next.mode === 'off' ? SURFACES.off : SURFACES.all)
+        hooks.applySurface()
+      }
+      const current = readDesignMode()
+      return { ...current, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts() }
+    },
+  }
+}
+
 // ---- detector (optional impeccable CLI, else built-in rules) --------------------------------
 function readDetectBaselines() { try { return JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')) || {} } catch { return {} } }
 function writeDetectBaselines(map) { try { fs.mkdirSync(INSTALL_ROOT, { recursive: true }); fs.writeFileSync(BASELINE_FILE, JSON.stringify(map, null, 2) + '\n') } catch { /* best effort */ } }
@@ -353,6 +433,7 @@ function detectTool(settings, hooks) {
         action: { type: 'string', enum: ['scan', 'baseline', 'compare'], description: 'scan (default) | baseline (save score) | compare (delta vs saved baseline).' },
         maxIssues: { type: 'integer', description: 'Max issues to return (default 40, max 200).' },
         render: { type: 'boolean', description: 'Also run Playwright render checks (overflow / contrast / tiny font / tap target) on a single .html target. Requires Playwright.' },
+        profile: { type: 'string', enum: ['default', 'md3e'], description: 'Rule severity profile. "md3e" down-weights bold-but-legal M3E choices (tonal gradients, pill shapes, emphasized weight, badges) so the score judges the M3E system instead of the classic neutral style.' },
       },
     },
     output: {
@@ -391,6 +472,15 @@ function detectTool(settings, hooks) {
         } catch { /* fall back to builtin */ }
       }
       if (!result) result = scanPath(target)
+      // md3e profile: bold tonal color / pills / emphasized type are legal in M3E, so they are advisory
+      // (downgraded to low) instead of high/medium penalties. The M3E audit checklist is the real judge.
+      if (String(args?.profile || 'default') === 'md3e') {
+        const LEGAL_IN_M3E = new Set(['gradient-surface', 'colored-glow', 'radial-wash', 'neon-border', 'pill-everywhere', 'badge-noise', 'heavy-weight', 'uppercase-tracked', 'glass-card', 'text-shadow'])
+        result.issues = result.issues.map((it) => LEGAL_IN_M3E.has(it.rule) ? { ...it, sev: 'low', m3eNote: 'M3E-legal if from a token' } : it)
+        const s2 = scoreItems(result.issues)
+        result.score = s2.score; result.penalty = s2.penalty; result.bySeverity = s2.bySeverity; result.counts = s2.counts; result.issueCount = result.issues.length
+        result.profile = 'md3e'
+      }
       let renderNote = null
       if (args?.render === true) {
         const st = fs.statSync(target)
@@ -457,6 +547,24 @@ function surfaceRouteHandler(hooks) {
 
 function statusRouteHandler(hooks) {
   return async (req, res) => sendJson(res, 200, { ok: true, ...(await hooks.statusReport()) })
+}
+
+// GET reads the mode; POST switches it (same side effects as the unslop_mode tool).
+function modeRouteHandler(hooks) {
+  return async (req, res) => {
+    if ((req.method || 'GET').toUpperCase() === 'POST') {
+      const body = await readJsonBody(req)
+      if (typeof body.mode !== 'string' || !DESIGN_MODES.includes(body.mode)) {
+        return sendJson(res, 400, { ok: false, error: `body must be {"mode":"${DESIGN_MODES.join('|')}"}` })
+      }
+      const next = writeDesignMode(body.mode)
+      writeSkillMode(next.mode)
+      writeSurface(next.mode === 'off' ? SURFACES.off : SURFACES.all)
+      hooks.applySurface()
+    }
+    const current = readDesignMode()
+    sendJson(res, 200, { ok: true, ...current, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts(), mcpTools: hooks.registryCounts() })
+  }
 }
 
 export function apply(ctx, config) {
@@ -539,6 +647,7 @@ export function apply(ctx, config) {
     skill: { dir: SKILL_ROOT, installed: fs.existsSync(path.join(SKILL_ROOT, 'SKILL.md')) },
     references: runtime.references,
     surface: readSurface().surface,
+    design: readDesignMode(),
     mcp: {
       serverName: SERVER_NAME,
       toolPrefix: TOOL_PREFIX,
@@ -589,7 +698,7 @@ export function apply(ctx, config) {
     workingDirectoryService = wdCtx.workingDirectory || null
   })
 
-  const definitions = [statusTool(settings, hooks), depsTool(settings, hooks), surfaceTool(settings, hooks), detectTool(settings, hooks)]
+  const definitions = [statusTool(settings, hooks), depsTool(settings, hooks), surfaceTool(settings, hooks), modeTool(settings, hooks), detectTool(settings, hooks)]
   ctx.effect(() => {
     const disposers = []
     try {
@@ -618,6 +727,7 @@ export function apply(ctx, config) {
     )
     route('/unslop/api/token', tokenRouteHandler(httpAuth), { token: false })
     route('/unslop/api/surface', surfaceRouteHandler(hooks))
+    route('/unslop/api/mode', modeRouteHandler(hooks))
     route('/unslop/api/status', statusRouteHandler(hooks))
   })
 }

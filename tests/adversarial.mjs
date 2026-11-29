@@ -73,11 +73,13 @@ async function mcpSuite() {
     // unslop_read: path traversal
     ok('unslop_read path traversal -> isError', (await tool('unslop_read', { name: '../../etc/passwd' })).ok === false)
     ok('unslop_read "signs.md" accepted', (await tool('unslop_read', { name: 'signs.md' })).ok === true)
-    // all six refs readable
-    const refs = ['signs', 'tokens', 'visuals', 'refs', 'effects', 'rtl']
+    // all 14 refs readable (6 original + 8 md3e)
+    const refs = ['signs', 'tokens', 'visuals', 'refs', 'effects', 'rtl',
+      'md3e-overview', 'md3e-color', 'md3e-typography', 'md3e-shape', 'md3e-motion', 'md3e-components', 'md3e-layout', 'md3e-audit']
     let allRead = true
     for (const r of refs) { const x = await tool('unslop_read', { name: r }); if (!x.ok || x.text.length < 200) allRead = false }
-    ok('all 6 references read (len>200)', allRead)
+    ok('all 14 references read (len>200)', allRead)
+    ok('md3e/01-color alias resolves', (await tool('unslop_read', { name: 'md3e/01-color' })).ok === true)
 
     // resources/read traversal must NOT leak files
     let leak = null
@@ -185,9 +187,9 @@ async function hostSuite() {
   catch (e) { ok('apply tolerates bad config types', false, e.message) }
 
   const deadline = Date.now() + 15000
-  while (Date.now() < deadline && (routes.size < 3 || tools.size < 8)) await new Promise((r) => setTimeout(r, 100))
-  ok('8 tools registered', tools.size === 8, [...tools.keys()].join(','))
-  ok('3 routes registered', routes.size === 3, [...routes.keys()].join(','))
+  while (Date.now() < deadline && (routes.size < 4 || tools.size < 9)) await new Promise((r) => setTimeout(r, 100))
+  ok('9 tools registered', tools.size === 9, [...tools.keys()].join(','))
+  ok('4 routes registered', routes.size === 4, [...routes.keys()].join(','))
 
   // corrupt bridge.json -> status surface defaults to all (no throw)
   const bridgeDir = path.join(tmpHome, 'plugins-data', 'unslop'); fs.mkdirSync(bridgeDir, { recursive: true })
