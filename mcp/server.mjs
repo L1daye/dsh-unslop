@@ -27,7 +27,18 @@ const REF_DIR = path.join(SKILL_DIR, 'references')
 const SCRIPT_DIR = path.join(SKILL_DIR, 'scripts')
 
 const PROTOCOL_VERSION = '2025-06-18'
-const SERVER_INFO = { name: 'unslop', version: '0.2.1' }
+// Read the version from package.json rather than hardcoding it. It was hardcoded once and drifted for
+// four releases (a doc-only bump skipped the replace, so every later replace silently missed), which
+// made unslop_status report a version that did not match the code actually running.
+const SERVER_INFO = { name: 'unslop', version: readOwnVersion() }
+
+function readOwnVersion() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8')).version || 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
 const NODE = process.execPath
 
 // Split a markdown doc into chapters on `## ` headings (the level the md3e docs use for sections).

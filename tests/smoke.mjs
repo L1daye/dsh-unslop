@@ -6,6 +6,7 @@
 // Exit code 0 = every assertion passed.
 
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -61,6 +62,11 @@ async function main() {
   try {
     const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '0' } })
     ok('initialize returns serverInfo', init && init.serverInfo && init.serverInfo.name === 'unslop', JSON.stringify(init && init.serverInfo))
+  // The reported version must be the shipped version. It was hardcoded once and silently drifted for
+  // four releases, so unslop_status told users 0.2.1 while 0.6.x was running — and an agent reading
+  // that number distrusted a tool that was actually current.
+  const pkgVersion = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+  ok('serverInfo.version matches package.json', init && init.serverInfo && init.serverInfo.version === pkgVersion, `${init && init.serverInfo && init.serverInfo.version} vs ${pkgVersion}`)
     ok('initialize advertises tools/resources/prompts', Boolean(init && init.capabilities && init.capabilities.tools && init.capabilities.resources && init.capabilities.prompts))
 
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)

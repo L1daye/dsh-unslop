@@ -8,9 +8,21 @@
 // tools still register under the same mcp__unslop__* names.
 
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 
 const PROTOCOL_VERSION = '2025-06-18'
-const CLIENT_INFO = { name: 'dsh-unslop', version: '0.2.1' }
+// Same reason as SERVER_INFO: read it from package.json so it cannot drift from the shipped version.
+const CLIENT_INFO = { name: 'dsh-unslop', version: readOwnVersion() }
+
+function readOwnVersion() {
+  try {
+    const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+    return JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version || 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
 const INIT_TIMEOUT_MS = 20_000
 const LIST_TIMEOUT_MS = 30_000
 const DEFAULT_CALL_TIMEOUT_MS = 600_000
