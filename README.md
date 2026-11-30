@@ -137,7 +137,17 @@ unslop_theme {"seed":"#0B57D0","action":"write","out":"src/theme.css"}   # 落�
 
 > ⚠️ **scheme 的选择很关键**：`expressive` 会故意把色相从种子上移开（seed `#0B57D0` 的 primary 会落到绿色 `#2e6a3a`）。要保住品牌色必须用 `fidelity`。工具在摘要里会提醒这一点。
 
-底层 vendor 了 [material-color-utilities](https://github.com/material-foundation/material-color-utilities) 0.3.0（Apache-2.0，Google 官方），放在 `vendor/`，零 npm 运行时依赖。
+底层 vendor 了 [material-color-utilities](https://github.com/material-foundation/material-color-utilities) **0.3.0**（Apache-2.0，Google 官方），放在 `vendor/`，零 npm 运行时依赖。工具的每次输出（摘要 / CSS 头）都会标注这个版本号。
+
+**为什么必须标版本**：role 的具体色值依赖库的版本，同一 seed + scheme 在不同版本会给出不同结果。已知差异：
+
+| role | 0.2.7 | 0.3.0 |
+|---|---|---|
+| Fidelity `primary-container` | `performAlbers()` 按明暗各调 ±5 tone（light `#2b67e0` / dark `#004ec0`） | 直接用种子的 tone，明暗恒定为 `#0b57d0` |
+| Fidelity `on-primary-container` | `#ffffff` | `#ced9ff` |
+| Fidelity `primary` 的对比度曲线 | `(1,1,3,7)` | `(1,1,3,4.5)` |
+
+所以拿这套工具校验一个**旧项目**的色板时，先确认那个项目用的是哪个版本，否则会把版本差异误判成错误。
 
 ## 量化检测 `unslop_detect`（可选 impeccable）
 

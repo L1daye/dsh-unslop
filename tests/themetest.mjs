@@ -33,6 +33,17 @@ try {
   ok('no diagnostic palette-key roles leak out', !Object.keys(t.roles).some((r) => r.endsWith('palette-key-color')))
   ok('roles use kebab-case names', !!t.roles['on-primary'] && !!t.roles['surface-container-high'] && !!t.roles['on-surface-variant'])
 
+  // ---- library version is pinned and stamped ---------------------------------------
+  // Role values are only as stable as the vendored algorithm: 0.2.7 and 0.3.0 disagree on Fidelity's
+  // primaryContainer (Albers-adjusted vs raw seed tone) and on primary's contrast curve. If the
+  // vendored copy is ever swapped, these two assertions fail before the palettes silently drift.
+  ok('vendored library version is 0.3.0', theme.libraryVersion() === '0.3.0', String(theme.libraryVersion()))
+  ok('every result carries its library version', t.libVersion === '0.3.0', String(t.libVersion))
+  ok('CSS header stamps the library version', t.css.includes('material-color-utilities 0.3.0'))
+  ok('CSS header warns that roles are version dependent', /role values depend on this version/i.test(t.css))
+  ok('Fidelity primaryContainer is the raw seed tone (0.3.0 semantics)', t.roles['primary-container'] === '#0b57d0', t.roles['primary-container'])
+  ok('Fidelity primaryContainer is identical in light and dark (0.3.0 dropped Albers)', (await buildTheme({ seed: '#0B57D0', scheme: 'fidelity', dark: true })).roles['primary-container'] === '#0b57d0')
+
   // ---- pinned against Google's algorithm (SchemeFidelity, seed #0B57D0) --------------
   // These are the values the Material algorithm produces; if the vendored library is swapped for a
   // broken build, or the seed is parsed differently, this fails.

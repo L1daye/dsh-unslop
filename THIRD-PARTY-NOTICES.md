@@ -33,6 +33,12 @@ Vendored verbatim under `vendor/material-color-utilities/` (the published npm ta
 source maps, which are build artefacts). No files were patched: 0.3.0 is used precisely because its
 published build has no extensionless ESM imports, unlike 0.4.0.
 
+**Version is pinned deliberately and matters.** 0.2.7 and 0.3.0 disagree on some role values from the
+same seed and scheme: 0.3.0 removed `performAlbers` from Fidelity's `primaryContainer` (it is now the
+raw seed tone, identical in light and dark) and tightened `primary`'s contrast curve from `(1,1,3,7)` to
+`(1,1,3,4.5)`. Every generated result therefore stamps the library version, so a comparison across
+versions is never mistaken for a bug.
+
 The algorithm is not modified. `mcp/theme.mjs` is original to this plugin (MIT) and only calls into it:
 it parses a seed colour, drives the official `Scheme*` classes, and renders the resulting roles as CSS.
 
