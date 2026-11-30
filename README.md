@@ -88,7 +88,7 @@ MD3E 参考（`unslop_read` 的名字）：
 `md3e-overview`（总览与"表达 vs slop"边界）、`md3e-color`（动态色/13 音阶/角色/明暗映射）、
 `md3e-typography`（15 个 type role + emphasized）、`md3e-shape`（4/8/12/16/28/full + 形变）、
 `md3e-motion`（spatial/effects 弹簧、Expressive/Standard、CSS 回退）、`md3e-components`（按钮/FAB/card/chip/导航/列表/对话框等）、
-`md3e-layout`（窗口尺寸类/网格/高度层级/密度/深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）。
+`md3e-layout`（窗口尺寸类/网格/高度层级/密度/深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）、`md3e-new`（从零新建的七步工序 + 四种常见失败 + 何时该用组件库）。
 
 MD3E 模式下 `unslop_detect` 用 `profile:"md3e"`——它**不是宽容模式，而是换一套规则**：不再用"中性设计标准"扣分，改为校验 **M3E token 合规**。
 

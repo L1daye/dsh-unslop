@@ -75,10 +75,10 @@ async function mcpSuite() {
     ok('unslop_read "signs.md" accepted', (await tool('unslop_read', { name: 'signs.md' })).ok === true)
     // all 14 refs readable (6 original + 8 md3e)
     const refs = ['signs', 'tokens', 'visuals', 'refs', 'effects', 'rtl',
-      'md3e-overview', 'md3e-color', 'md3e-typography', 'md3e-shape', 'md3e-motion', 'md3e-components', 'md3e-layout', 'md3e-audit']
+      'md3e-overview', 'md3e-color', 'md3e-typography', 'md3e-shape', 'md3e-motion', 'md3e-components', 'md3e-layout', 'md3e-audit', 'md3e-new']
     let allRead = true
     for (const r of refs) { const x = await tool('unslop_read', { name: r }); if (!x.ok || x.text.length < 200) allRead = false }
-    ok('all 14 references read (len>200)', allRead)
+    ok('all 15 references read (len>200)', allRead)
     ok('md3e/01-color alias resolves', (await tool('unslop_read', { name: 'md3e/01-color' })).ok === true)
 
     // chapter-level reading keeps the context small

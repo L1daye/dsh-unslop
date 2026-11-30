@@ -67,7 +67,7 @@ try {
 // Status tool shape
 try {
   const status = await registered.get('unslop_status').execute({}, { agent: null })
-  ok('status reports references count = 14', status.references === 14, String(status.references))
+  ok('status reports references count = 15', status.references === 15, String(status.references))
   ok('status reports mcp running', status.mcp.running === true)
 } catch (error) {
   failed += 1

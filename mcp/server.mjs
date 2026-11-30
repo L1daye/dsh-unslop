@@ -93,6 +93,7 @@ const REFERENCES = {
   'md3e-components': { rel: 'md3e/05-components.md', summary: 'Buttons, FAB menu, cards, chips, app bars, toolbars, navigation, lists, dialogs, sheets, progress, selection controls, state layers.' },
   'md3e-layout': { rel: 'md3e/06-layout-elevation.md', summary: 'Window size classes, 4/8dp grid, elevation levels 0-5 with shadows, tonal elevation, density, panes, dark theme.' },
   'md3e-audit': { rel: 'md3e/07-audit-checklist.md', summary: 'The M3E pass/fail checklist per pass, plus the expressive-vs-slop 3-question test and quick red flags.' },
+  'md3e-new': { rel: 'md3e/08-new-work.md', summary: 'Building something from scratch: why the nine passes do not apply, the seven-step order (brief, direction, seed, token layer, shell, screen inventory, build one screen), four greenfield failure modes, and when to use a component library.' },
 }
 
 // ---- helpers ----------------------------------------------------------------------------
@@ -182,11 +183,11 @@ const TOOLS = [
   },
   {
     name: 'unslop_read',
-    description: 'Read an unslop reference document (markdown). names: signs, tokens, visuals, refs, effects, rtl (original unslop), or md3e-overview, md3e-color, md3e-typography, md3e-shape, md3e-motion, md3e-components, md3e-layout, md3e-audit (Material 3 Expressive). The md3e docs are long, so pass `section` to read only the chapter you need (e.g. "type scale", "radius", "spring") — call unslop_read with `outline:true` first to list a document\'s chapters and their token costs, and keep the context small.',
+    description: 'Read an unslop reference document (markdown). names: signs, tokens, visuals, refs, effects, rtl (original unslop), or md3e-overview, md3e-color, md3e-typography, md3e-shape, md3e-motion, md3e-components, md3e-layout, md3e-audit (Material 3 Expressive), md3e-new (building from scratch). The md3e docs are long, so pass `section` to read only the chapter you need (e.g. "type scale", "radius", "spring") — call unslop_read with `outline:true` first to list a document\'s chapters and their token costs, and keep the context small.',
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Reference to read: signs | tokens | visuals | refs | effects | rtl | md3e-overview | md3e-color | md3e-typography | md3e-shape | md3e-motion | md3e-components | md3e-layout | md3e-audit' },
+        name: { type: 'string', description: 'Reference to read: signs | tokens | visuals | refs | effects | rtl | md3e-overview | md3e-color | md3e-typography | md3e-shape | md3e-motion | md3e-components | md3e-layout | md3e-audit | md3e-new' },
         section: { type: 'string', description: 'Read only the chapter whose heading matches this text (case-insensitive substring). Use outline:true to discover the headings.' },
         outline: { type: 'boolean', description: 'Return only the document outline (headings + per-chapter token estimate) instead of the body.' },
       },

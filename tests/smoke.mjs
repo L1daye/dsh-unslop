@@ -72,7 +72,7 @@ async function main() {
     ok('tools include unslop_snapshot', names.includes('unslop_snapshot'))
 
     const resources = await request('resources/list')
-    ok('resources/list has 14 references', (resources.resources || []).length === 14, String((resources.resources || []).length))
+    ok('resources/list has 15 references', (resources.resources || []).length === 15, String((resources.resources || []).length))
 
     const prompts = await request('prompts/list')
     ok('prompts/list has the unslop prompt', (prompts.prompts || []).some((p) => p.name === 'unslop'))
