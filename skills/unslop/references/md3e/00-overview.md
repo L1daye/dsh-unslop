@@ -9,6 +9,23 @@ custom properties), **keep its tokens and only fix how they are used**.
 Read order: `01-color` → `02-typography` → `03-shape` → `04-motion` → `05-components` →
 `06-layout-elevation` → `07-audit-checklist`.
 
+## M3 and M3E are not the same page
+
+This is the trap. A page can be **fully compliant with Material 3** — correct roles, legal radii, no banned
+tells — and still be the wrong answer when the brief says Expressive. Compliance is the floor, not the goal.
+
+| | Material 3 (compliant) | Material 3 Expressive |
+|---|---|---|
+| Colour | one accent, everything else neutral | two or three accents, each with a job, and generous colour **area** |
+| Type | correct roles, quiet scale | display sizes used boldly, emphasized contrast that is visible |
+| Shape | 8–12 on most containers | 16–28 on hero containers, shape morph on state change |
+| Motion | one easing curve, one fade-and-rise | spring with slight overshoot, staggered entrance |
+| Components | the standard set | FAB menu, split button, button group, floating toolbar, shape-morph toggle, expressive loading |
+| Feeling | calm, correct, a little anonymous | energetic, opinionated, recognisably this product |
+
+If you build the left column and the brief asked for the right one, the deliverable is wrong even at a
+perfect compliance score. `md3e-audit` section **G** exists to catch exactly this.
+
 ## The one idea
 
 M3 Expressive adds **emotional impact** on top of M3's structure: bolder type, larger and morphing

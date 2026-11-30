@@ -96,16 +96,21 @@ h1{font-weight:900;font-size:40px;text-transform:uppercase}
 .btn{border-radius:9999px;transition:all .3s}
 .spin{animation:spin 2s linear infinite}
 </style></head><body><div class="hero">🚀 Launch</div></body></html>`
-  // A compliant M3E page: every value traces to a token.
+  // A compliant M3E page: every value traces to a token, three accents do work, and the entrance is
+  // staggered. (The earlier version of this fixture used one accent and no delay — compliance-clean
+  // but quiet, which the expressiveness rules now correctly catch.)
   const realM3e = `<!doctype html><html><head><style>
 :root{
---md-sys-color-primary:#1f6a4e;--md-sys-color-surface-container:#eaefea;
+--md-sys-color-primary:#1f6a4e;--md-sys-color-secondary:#4d6357;--md-sys-color-tertiary:#3d6373;
+--md-sys-color-surface-container:#eaefea;
 --md-sys-shape-corner-medium:12px;--md-sys-typescale-title-large-size:22px;
 --md-sys-typescale-title-large-weight:400;--md-sys-motion-spatial-default-duration:400ms;
 }
 .hero{background:var(--md-sys-color-primary);border-radius:var(--md-sys-shape-corner-medium);padding:24px}
+.meta{background:var(--md-sys-color-secondary);color:var(--md-sys-color-secondary)}
+.chart{background:var(--md-sys-color-tertiary);border-color:var(--md-sys-color-tertiary)}
 h1{font-size:var(--md-sys-typescale-title-large-size);font-weight:var(--md-sys-typescale-title-large-weight)}
-.btn{border-radius:var(--md-sys-shape-corner-medium);transition:background-color var(--md-sys-motion-spatial-default-duration)}
+.btn{border-radius:var(--md-sys-shape-corner-medium);transition:background-color var(--md-sys-motion-spatial-default-duration);transition-delay:40ms}
 </style></head><body><div class="hero"><h1>Launch</h1><button class="btn">Go</button></div></body></html>`
   fs.writeFileSync(path.join(m3eDir, 'fake.html'), fakeM3e)
   fs.writeFileSync(path.join(m3eDir, 'real.html'), realM3e)
@@ -127,8 +132,46 @@ h1{font-size:var(--md-sys-typescale-title-large-size);font-weight:var(--md-sys-t
   // same compliant page under the neutral profile: M3E-legal values must not be fatal there either
   const realD = scanPath(path.join(m3eDir, 'real.html'))
   ok('md3e page also clean under default profile', realD.score >= 90, `score=${realD.score}`)
-  // the default profile must NOT use the M3E rules (different rule set per profile)
+  // profiles use different rule sets
   ok('profiles use different rule sets', (scanPath(path.join(m3eDir, 'fake.html')).counts['m3e-no-color-roles'] || 0) === 0)
+
+  // ---- expressiveness: compliant M3 is not M3E --------------------------------------
+  // A page can pass every compliance check and still be quiet, calm, anonymous M3. These two rules are
+  // the mechanically checkable part of md3e-audit section G, so they must fire on the quiet page and
+  // stay silent on the expressive one — the failure mode this guards is a real deliverable (a run
+  // tracker built to M3E) that scored 100 while looking like standard M3.
+  const tokenBase = `--md-sys-color-primary:#875200;--md-sys-color-secondary:#775836;--md-sys-color-tertiary:#00658b;` +
+    `--md-sys-typescale-title-large-size:22px;--md-sys-shape-corner-md:12px;--md-sys-motion-spatial-default:350ms;`
+  // Compliant, but: one accent actually used, one entrance with no stagger.
+  const quiet = `<!doctype html><html><head><style>
+:root{${tokenBase}}
+.a{background:var(--md-sys-color-primary);border-radius:var(--md-sys-shape-corner-md);transition:color var(--md-sys-motion-spatial-default)}
+.b{color:var(--md-sys-color-primary)}
+@keyframes rise{from{opacity:0}}
+.c{animation:rise var(--md-sys-motion-spatial-default) both}
+</style></head><body><div class="a b c">42.6</div></body></html>`
+  // Same tokens, but three accents doing work and a staggered entrance.
+  const expressive = `<!doctype html><html><head><style>
+:root{${tokenBase}}
+.a{background:var(--md-sys-color-primary);transition:color var(--md-sys-motion-spatial-default);transition-delay:40ms}
+.b{color:var(--md-sys-color-primary)}
+.c{background:var(--md-sys-color-secondary);color:var(--md-sys-color-secondary)}
+.d{background:var(--md-sys-color-tertiary);border-color:var(--md-sys-color-tertiary)}
+.e{color:var(--md-sys-color-tertiary)}
+</style></head><body><div class="a b c d e">42.6</div></body></html>`
+  fs.writeFileSync(path.join(m3eDir, 'quiet.html'), quiet)
+  fs.writeFileSync(path.join(m3eDir, 'expressive.html'), expressive)
+
+  const quietScan = scanPath(path.join(m3eDir, 'quiet.html'), { profile: 'md3e' })
+  ok('quiet M3 page fires mono-accent', (quietScan.counts['m3e-mono-accent'] || 0) >= 1)
+  ok('quiet M3 page fires no-stagger', (quietScan.counts['m3e-no-stagger'] || 0) >= 1)
+  ok('quiet M3 page still scores well on compliance', quietScan.score >= 70, `score=${quietScan.score}`)
+
+  const expScan = scanPath(path.join(m3eDir, 'expressive.html'), { profile: 'md3e' })
+  ok('expressive page does NOT fire mono-accent', (expScan.counts['m3e-mono-accent'] || 0) === 0)
+  ok('expressive page does NOT fire no-stagger', (expScan.counts['m3e-no-stagger'] || 0) === 0)
+  ok('expressive page scores 100', expScan.score === 100, `score=${expScan.score}`)
+  ok('expressiveness rules do not leak into the default profile', (scanPath(path.join(m3eDir, 'quiet.html')).counts['m3e-no-stagger'] || 0) === 0)
   try { fs.rmSync(m3eDir, { recursive: true, force: true }) } catch {}
 } catch (e) {
   fail++; console.error('  FAIL exception: ' + e.message)

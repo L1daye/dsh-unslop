@@ -53,6 +53,37 @@ pass/fail check against a token, not a taste call.
 
 ---
 
+## G. Expressiveness — is it M3E, or just compliant M3?
+
+Sections A–F only ask whether the page obeys the system. **A page can pass all of them at 100 points and
+still be quiet M3** — correct, calm, anonymous. If the brief said Expressive, that is a failed deliverable,
+not a clean one.
+
+| # | Check | Passes when |
+|---|---|---|
+| G1 | Seed and scheme suit the brief | the seed has real chroma (HCT chroma ≥ 40, not a greyed pastel), and the scheme choice is deliberate: `expressive` rotates hue about 240° on purpose, `fidelity` keeps the brand hue |
+| G2 | More than one accent does work | at least **two** of primary / secondary / tertiary appear repeatedly in the UI, each with a job — not one accent and two unused tokens |
+| G3 | One large shape in the real UI | at least one container **in the actual screen** uses ≥16, or morphs between two named tokens. A radius that only appears on a desktop mockup frame does not count |
+| G4 | Display type is used | at least one display role (36 / 45 / 57), not only title and body |
+| G5 | Motion has spring or stagger | a spatial spring with slight overshoot, or a staggered entrance across ≥2 items |
+| G6 | One M3E-specific component | FAB menu / split button / button group / floating toolbar / shape-morph toggle / expressive loading indicator |
+
+G2 and G5 are also scored mechanically by `unslop_detect {profile:"md3e"}` (rules `m3e-mono-accent`,
+`m3e-no-stagger`). G1, G3, G4 and G6 are judgement calls — **the score cannot see them, so report them
+explicitly** rather than letting a 100 imply everything is fine.
+
+### What expressiveness does not mean
+
+Every move above still has to pass the three questions (token? job? repeatable?). Otherwise it becomes slop
+with better paperwork:
+
+- Bigger type is not "make everything 900" — it is one display role doing the work.
+- A large shape is not "round everything" — it is one container that deserves the weight.
+- More accents is not a rainbow — it is two or three families, each with a named job.
+- Spring motion is not "bounce on hover" — it is the scheme's spatial spring, on state change.
+
+---
+
 ## The expressive-vs-slop test
 
 For each "bold" decision, ask three questions. **All three must be yes**, otherwise it is slop:

@@ -81,6 +81,25 @@ export const FILE_RULES_M3E = [
   { id: 'm3e-no-type-roles', sev: 'high', msg: '没有 --md-sys-typescale-*：字号不是来自 15 个 type role', test: (t) => /font-size\s*:/.test(t) && !/--md-sys-typescale-/.test(t) },
   { id: 'm3e-no-shape-tokens', sev: 'medium', msg: '没有 --md-sys-shape-corner-*：圆角不是来自尺度', test: (t) => /border-radius\s*:/.test(t) && !/--md-sys-shape-corner-/.test(t) },
   { id: 'm3e-no-motion-tokens', sev: 'medium', msg: '没有 --md-sys-motion-*：动效不是来自弹簧 token', test: (t) => /transition\s*:/.test(t) && !/--md-sys-motion-/.test(t) },
+
+  // Expressiveness. Compliance alone is satisfied by a quiet, calm, anonymous M3 page — which is the
+  // wrong answer when the brief said Expressive. These two are the mechanically checkable part of
+  // md3e-audit section G; the rest (seed energy, large shape, display type, M3E component) is a
+  // judgement call the score cannot see, so the audit asks for it explicitly.
+  {
+    id: 'm3e-no-stagger', sev: 'medium',
+    msg: '入场没有任何错峰（transition-delay / animation-delay）：这是标准 M3 的克制做法，M3E 应有弹性与错峰',
+    test: (t) => /(?:transition|animation)\s*:/.test(t) && !/(?:transition|animation)-delay\s*:/.test(t),
+  },
+  {
+    id: 'm3e-mono-accent', sev: 'medium',
+    msg: '三个强调色里只有一个真正在用：M3E 要求多个强调色各有职责（不是只声明白板却不用）',
+    test: (t) => {
+      const used = ['primary', 'secondary', 'tertiary']
+        .filter((name) => (t.match(new RegExp(`var\\(--md-sys-color-${name}`, 'g')) || []).length >= 2)
+      return used.length < 2
+    },
+  },
 ]
 
 // File-level rules: need whole-file context (mix of formats, too many tints).

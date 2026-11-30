@@ -46,6 +46,19 @@ Signature:
 This is unslop's strongest idea and it applies unchanged. The world line matters most here: it decides
 the palette seed in step 3.
 
+**Decide the expressive moves now, not at the end.** Name them in the direction, while the page does not
+exist yet:
+
+- which single data moment carries the screen, and at which display size
+- which two or three accents do work, and what each one owns
+- where the one large shape goes (16 or 28), and what state change morphs it
+- where the staggered entrance lands, and how many items it covers
+- which M3E component earns its place
+
+If you leave these to the end, the audit checklist's guardrail wins: every move looks like a risk, each
+one gets trimmed, and you ship a compliant-but-quiet M3 page that scores 100 and satisfies nobody. That
+failure mode is common enough to have its own section in `md3e-audit` (G).
+
 ### 3. Seed → palette
 
 Take **one** seed from the world, then generate the 13-tone palettes from it. Never pick 13 tones by
