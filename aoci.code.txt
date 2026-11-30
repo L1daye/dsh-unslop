@@ -6,7 +6,7 @@
 AGENTS.md[SG6S]: F:面向宿主 Agent 的 AOCI 使用契约，规定建立、读取与维护索引的流程和停点 | R:- | A:- | S:该 aoci 区块由工具生成维护，不得手工改写语义；冲突时以 aoci_rules 与 Guide 为准
 LICENSE[SZ3T]: F:本插件自有代码的 MIT 许可证全文 | R:- | A:- | S:-
 LICENSE-unslop-CC-BY-4.0.txt[SZ6M]: F:随包 vendored 的 unslop 技能内容所采用的 CC BY 4.0 完整法律文本 | R:code:THIRD-PARTY-NOTICES.md | A:- | S:再分发或改编 skills/unslop 内容须署名 Damir Sokolovsky 并链接回仓库，否则违反许可
-README.md[SZ6M]: F:插件总览：解决什么问题、能做什么、结构、MCP 暴露面、chip、设计档位、按章读取、主题生成（含版本依赖说明）、量化检测、上游脚本内部约定、兼容矩阵、安全、安装与测试 | R:code:dsh.plugin.json,code:mcp/server.mjs | A:- | S:"上游脚本的内部约定"一节记录 vendored scripts 的非显然行为，改外层代码前必读；主题一节给出 0.2.7 与 0.3.0 的 role 差异表，跨版本校验前必须先确认对方版本
+README.md[SZ6M]: F:插件总览：先讲解决什么问题与能做什么，再给安装与可选依赖，然后设计档位（含白话判据）、主题生成、量化检测、兼容性、测试、安全、许可；维护者细节（目录结构 / MCP 暴露面 / 上游脚本约定 / 色彩库版本差异）折叠在文末 | R:code:dsh.plugin.json,code:mcp/server.mjs | A:- | S:面向使用者的内容必须在前——安装节曾排在第 166 行（在目录树与协议细节之后），现已提到第 31 行；内部细节一律进文末 details；判据表用白话而非规则 ID
 THIRD-PARTY-NOTICES.md[SZ6T]: F:第三方声明：vendored 的 unslop 技能（CC BY 4.0，须署名）与 vendored 的 material-color-utilities（Apache-2.0）的版本、为何固定该版本、以及 0.2.7→0.3.0 的语义变化 | R:code:LICENSE-unslop-CC-BY-4.0.txt | A:- | S:色彩库固定 0.3.0 且未打补丁——0.4.0 的发布产物有 10 处缺扩展名的 ESM import，在 Node 下无法加载
 client.js[EU7S]: F:输入框设计档位 chip：关闭/原版/MD3E 三档，走带 Bearer 的 /unslop/api/mode 路由，切换即重注册工具面 | R:code:host/index.js | A:Chip,ChipInner | S:chip 注册在 conversation.input.left 槽；MD3E 档用紫色标识；切换写 design.json + MODE.md
 cordis.patch.yml[FE7T]: F:插件 host 行 patch，插入 id=unslop-host 并列出 projectDir/callTimeoutMs/mcpArgs/trustedHosts 配置 | R:code:host/index.js | A:- | S:插入行 id 固定为 unslop-host，由 package.json 的 dsh.bundle.patch 引用
