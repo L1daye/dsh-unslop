@@ -22,7 +22,7 @@ mcp-client.js[IN7M]: F:零依赖 stdio MCP 客户端，实现 initialize/tools/r
 ===/<repository>/mcp/===
 detect.mjs[KA8M]: F:离线确定性 slop 检测引擎：default 档约 25 条中性规则，md3e 档切换为 M3E token 合规规则集（色板/字体/形状/动效 token 层缺失、跨色相渐变、发光、越界圆角字重字号、全大写、emoji、无限动画、transition:all），饱和评分不触底，可归一 impeccable JSON | R:code:host/index.js | A:scanPath,scoreItems,RULES,RULES_M3E,FILE_RULES_M3E | S:md3e 档不是降权而是换规则集；跳过可变字体字重区间与 Material Symbols 光学尺寸；mixed-number-format 必须先收集全部金额 token 再判形态，靠负向断言会因 [\d,]* 回溯把 $18,472.60 误判成整数；评分 100/(1+penalty/25) 不归零
 render-check.mjs[TQ6T]: F:Playwright 渲染级 QA：在 1440/390 打开本地页面，测横向溢出 / 对比度<4.5 / 渲染最小字号 / 触控目标，输出 JSON | R:code:mcp/detect.mjs | A:- | S:有 Playwright 才运行否则退出码 3；仅本地 file/http 页面；供 detectTool 的 render:true 调用
-server.mjs[MN9L]: F:与宿主无关的 MCP stdio server：4 tool、14 reference（6 unslop + 8 md3e，支持 outline 与 section 分章读取）、1 prompt | R:code:host/index.js | A:containPath,handle,splitChapters,readSection | S:unslop_read 支持 outline:true 与 section 子串匹配按章读，避免一次读入 7.5k tokens；非对象消息回 -32600；路径限项目根
+server.mjs[MN9L]: F:与宿主无关的 MCP stdio server：4 tool、15 reference（6 unslop + 9 md3e，支持 outline 与 section 分章读取）、1 prompt | R:code:host/index.js | A:containPath,handle,splitChapters,readSection | S:unslop_read 支持 outline:true 与 section 子串匹配按章读；REFERENCES 用 rel+summary 结构，readReference 归一 md3e/01-color 与 md3e-color；非对象消息回 -32600；路径限项目根
 
 ===/<repository>/skills/unslop/===
 SKILL.md[SU9M]: F:unslop 技能工作流，审计 slop→定方向→九个 pass 修界面，含操作护栏与检查清单 | R:code:skills/unslop/references/signs.md,code:skills/unslop/references/tokens.md | A:Direction | S:vendored 自 heydamir/unslop，CC BY 4.0，须保留 @heydamir 署名；九个 pass 顺序固定，方向未确认前不改
@@ -41,7 +41,7 @@ story-path.mjs[RS7T]: F:把 story 服务请求路径安全解析为 root 内文�
 story.mjs[XU8L]: F:从 story.html 用 Playwright 逐帧渲染、ffmpeg 合成方形故事视频（redline、morph、wave） | R:code:skills/unslop/scripts/story-path.mjs,code:skills/unslop/scripts/snapshot.mjs | A:- | S:需 ffmpeg 与 Playwright；页面渲染宽 1440，warn 仅告警不阻断
 
 ===/<repository>/skills/unslop/references/md3e/===
-00-overview.md[SL8T]: F:M3E 总览：token 系统思路、表达-vs-slop 边界、九个 pass 映射、按章读取的路由表与最小阅读顺序 | R:code:skills/unslop/references/md3e/07-audit-checklist.md | A:- | S:8 篇约 7.5k tokens，禁止整组读；先 outline 再按 section 读，完整改造约 3k tokens
+00-overview.md[SL8T]: F:M3E 总览：token 系统思路、表达-vs-slop 边界、九个 pass 映射、按章读取的路由表（含"从零新建"一行）与最小阅读顺序 | R:code:skills/unslop/references/md3e/07-audit-checklist.md,code:skills/unslop/references/md3e/08-new-work.md | A:- | S:9 篇合计约 9.4k tokens，禁止整组读；先 outline 再按 section 读；路由表按任务类型分派，新建走 md3e-new
 01-color.md[SL8T]: F:M3E 色彩：5 个 key color、13 音阶调色板、全部 color role、明暗映射、对比度与禁渐变规则 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:颜色只从 role/调色板取；禁止 hue-to-hue 渐变与彩色发光
 02-typography.md[SL8T]: F:M3E 字体：15 个 type role 的尺寸/行高/字重/字距、emphasized 变体、角色选择表与规则 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:只用 15 个 role；sentence case；每屏最多一个 emphasized；最小 11px
 03-shape.md[SL7T]: F:M3E 形状：圆角尺度 4/8/12/16/28/full、命名 token 间形变、嵌套圆角公式与反 slop 规则 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:圆角只从尺度取；嵌套内圆角 = 外 − padding 且 ≥4；不是所有东西都是 pill
@@ -49,3 +49,4 @@ story.mjs[XU8L]: F:从 story.html 用 Playwright 逐帧渲染、ffmpeg 合成方
 05-components.md[SL8T]: F:M3E 组件：按钮/FAB 菜单/卡片/chip/应用栏/工具栏/导航/列表/对话框/进度/选择控件与状态层 | R:code:skills/unslop/references/md3e/03-shape.md | A:- | S:每视图一个主操作；高度/内边距/圆角按 spec；状态层 8/12/12/38
 06-layout-elevation.md[SL7T]: F:M3E 布局：窗口尺寸类、4/8dp 网格、0–5 高度层级与阴影、tonal elevation、密度、分栏与深色主题 | R:code:skills/unslop/references/md3e/05-components.md | A:- | S:导航随宽度切换 bar/rail/drawer；390 与 1440 不得横向溢出；深色靠 surface 阶差而非阴影
 07-audit-checklist.md[SL8T]: F:M3E 审计清单：按 pass 的 pass/fail 检查表 + 表达-vs-slop 三问测试 + 快速红旗表 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:三问（token? job? repeatable?）任一为否即按 slop 处理
+08-new-work.md[SL8S]: F:从零新建的工序：九 pass 为何不适用、七步顺序（简报→方向→seed→token 层→壳→屏幕清单→先做一屏再抽组件）、四种新建失败模式、实现方式选型与验收 | R:code:skills/unslop/references/md3e/00-overview.md,code:skills/unslop/references/md3e/07-audit-checklist.md | A:- | S:顺序不可换：token 层必须先于业务代码；只加会用的 role 否则是体系剧场；组件库默认不用，仅在用户要求或组件真复杂时引入，且 import 前必须确认已安装
