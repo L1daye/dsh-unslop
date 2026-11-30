@@ -36,11 +36,43 @@ Implement as a transition on `border-radius`/`corner-size` plus `transform`; kee
 in the motion "spatial" range (see `04-motion`). Only morph between two tokens from the table — never
 animate to an arbitrary value.
 
-## 3. Built-in shapes
+## 3. Built-in shapes (the Material Shape library)
 
-M3 also defines non-rectangular shapes used in expressive surfaces: circle, square, "cookie" (a
-squircle with notches), "clover", "burst". Use them only where Google's components use them (e.g. a
-shape in an onboarding illustration or a FAB menu backdrop). Do not invent blobs.
+Beyond rounded rectangles, M3 defines a **named shape library**. This is the most visually distinctive
+part of Expressive — the scalloped "cookie", the clover, the burst — and it is the part most often
+missing from an otherwise correct build.
+
+### The vocabulary (35 names)
+
+| Family | Names |
+|---|---|
+| Cookies / clovers (scalloped) | `4-sided-cookie`, `6-sided-cookie`, `7-sided-cookie`, `9-sided-cookie`, `12-sided-cookie`, `4-leaf-clover`, `8-leaf-clover` |
+| Bursts | `burst`, `soft-burst`, `boom`, `soft-boom`, `sunny`, `very-sunny` |
+| Pillows | `puffy`, `puffy-diamond`, `bun`, `bun` variants |
+| Geometric | `circle`, `square`, `triangle`, `diamond`, `hexagon`, `pentagon`, `oval`, `semicircle`, `pill`, `arch`, `slanted`, `fan`, `gem`, `arrow` |
+| Stylised | `flower`, `heart`, `pixel-circle`, `pixel-triangle`, `ghost-ish` |
+
+### Where they legitimately appear
+
+A shape earns its place only where it carries a job. Sanctioned placements:
+
+| Placement | Why |
+|---|---|
+| Avatar / profile container | gives one element a silhouette instead of another circle |
+| FAB menu backdrop, or the FAB itself when it opens | the shape marks a mode change |
+| Loading indicator | M3E's expressive loader morphs between shapes while it works |
+| Empty state or onboarding mark | a place with no data of its own |
+| A section marker or divider | one decorative accent, replacing an icon |
+| A destination or nav indicator during transition | rarely — only when the nav is the product's centre |
+
+### Rules
+
+- **One non-rectangular shape per screen.** Two competing silhouettes read as decoration.
+- **Never behind text or data.** Shapes carry no information; keep them off charts, tables and lists.
+- **Morph between two named shapes**, never to an arbitrary path — and only on a state change.
+- **A dense data screen may legitimately use none.** If the whole page is numbers and charts, adding a
+  cookie shape would be the decoration the audit warns about. Say so rather than forcing one in.
+- Do not invent blobs. The vocabulary is closed: if the shape is not in the table, it is slop.
 
 ## 4. Shape and slop — the line
 
@@ -49,6 +81,7 @@ shape in an onboarding illustration or a FAB menu backdrop). Do not invent blobs
 | Radius from the scale, consistent per component class | Random radii; every card different |
 | Large radius on one hero container | `rounded-full` on cards, inputs, buttons, and sections |
 | Morph between two named tokens | Elastic/bouncy warping on hover |
+| One named shape carrying one job | A shape on every card, or invented blobs |
 | Circular FAB, pill chips | Pills used as a layout crutch |
 
 ## 5. Implementation

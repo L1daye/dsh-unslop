@@ -68,9 +68,10 @@ not a clean one.
 | G5 | Motion has spring or stagger | a spatial spring with slight overshoot, or a staggered entrance across ≥2 items |
 | G6 | One M3E-specific component | FAB menu / split button / button group / floating toolbar / shape-morph toggle / expressive loading indicator |
 | G7 | Accent area stays small | full-strength accent (`primary` / `primary-container`) covers roughly a twentieth of the screen at most. Large regions use `surface-container-*`, not accent fills. A seed with chroma > 65 makes this rule non-negotiable — a vivid hue over a large area is the most common "correct but glaring" failure |
+| G8 | Shape language is considered | either **one** named Material Shape carries a job (avatar container, FAB-menu backdrop, loading indicator, empty state, section marker), **or** the screen is dense data and the author says explicitly why a shape would be decoration here. Silently ignoring the shape library is a fail — the vocabulary is the most recognisable part of Expressive |
 
 G2 and G5 are also scored mechanically by `unslop_detect {profile:"md3e"}` (rules `m3e-mono-accent` and
-`m3e-no-stagger`). G1, G3, G4, G6 and G7 are judgement calls — **the score cannot see them, so report
+`m3e-no-stagger`). G1, G3, G4, G6, G7 and G8 are judgement calls — **the score cannot see them, so report
 them explicitly** rather than letting a 100 imply everything is fine.
 
 G7 is the one most often missed: a page can pass every other check and still glare, because a very
