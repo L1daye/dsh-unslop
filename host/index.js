@@ -416,6 +416,95 @@ function modeTool(settings, hooks) {
   }
 }
 
+// ---- theme generator (deterministic M3 / M3E palettes) -------------------------------------
+function themeTool(settings) {
+  return {
+    name: 'unslop_theme',
+    description:
+      'Generate a Material 3 / M3E colour theme from one seed colour, deterministically, using Google\'s official color algorithm. Returns the 5 key palettes (13 tones each: 0-100), every colour role, and a ready-to-use CSS block with light + dark. Use this instead of picking palette values by hand: HCT is not something to estimate. Seeds come from the product world (ledger green, bank blue, paper, ink), never from a mood adjective. Schemes: expressive (M3E default, hue detaches from the seed), fidelity (keeps the brand hue closest), content, tonal-spot, vibrant, neutral, monochrome, rainbow, fruit-salad. Actions: summary (default) | palette (all tones) | css (the stylesheet) | write (save to a file under the project root).',
+    parameters: {
+      type: 'object',
+      properties: {
+        seed: { type: 'string', description: 'Seed colour as 6-digit hex, e.g. "#0B57D0" or "146C4E". Required.' },
+        scheme: { type: 'string', enum: ['expressive', 'fidelity', 'content', 'tonal-spot', 'vibrant', 'neutral', 'monochrome', 'rainbow', 'fruit-salad'], description: 'Palette scheme. Default "expressive" (the M3E scheme); use "fidelity" to keep a brand hue intact.' },
+        dark: { type: 'boolean', description: 'Generate the dark mapping instead of light. action:"css"/"write" always emit both.' },
+        contrast: { type: 'number', description: 'Contrast level from -1 (lowest) to 1 (highest), default 0.' },
+        action: { type: 'string', enum: ['summary', 'palette', 'css', 'write'], description: 'summary (default) | palette | css | write.' },
+        out: { type: 'string', description: 'For action:"write": file to write, relative to the project root (e.g. "src/theme.css").' },
+      },
+      required: ['seed'],
+    },
+    output: {
+      schema: { type: 'object' },
+      render: (_a, v) => {
+        const lines = []
+        if (v.written) {
+          lines.push(`unslop_theme  wrote ${v.written}  (${v.bytes} bytes)`)
+        } else {
+          lines.push(`unslop_theme  seed ${v.seed}  HCT ${v.seedHct.h} / ${v.seedHct.c} / ${v.seedHct.t}  scheme ${v.scheme}  ${v.style}`)
+        }
+        if (v.paletteTable) {
+          lines.push('')
+          for (const [name, pal] of Object.entries(v.paletteTable)) lines.push(`${name.padEnd(16)} ${pal}`)
+        }
+        if (v.keyRoles) {
+          lines.push('')
+          lines.push(Object.entries(v.keyRoles).map(([k, c]) => `${k} ${c}`).join('   '))
+        }
+        if (v.note) lines.push('', v.note)
+        return [{ type: 'text', text: lines.join('\n') }]
+      },
+    },
+    async execute(args, exec) {
+      const { buildTheme, buildThemePair, SCHEMES, TONES } = await import('../mcp/theme.mjs')
+      const seed = String(args?.seed || '').trim()
+      if (!seed) throw new Error('seed is required, e.g. {"seed":"#0B57D0"}')
+      const scheme = String(args?.scheme || 'expressive')
+      if (!SCHEMES.includes(scheme)) throw new Error(`unknown scheme "${scheme}"; use one of ${SCHEMES.join(', ')}`)
+      const dark = args?.dark === true
+      const contrast = Number.isFinite(args?.contrast) ? args.contrast : 0
+      const action = String(args?.action || 'summary')
+
+      if (action === 'css' || action === 'write') {
+        const pair = await buildThemePair({ seed, scheme, contrast })
+        if (action === 'css') {
+          return { seed: pair.light.seed, seedHct: pair.light.seedHct, scheme, style: 'light + dark', css: pair.css, cssLength: pair.css.length }
+        }
+        const base = resolveBaseDir(settings, exec)
+        const rel = String(args?.out || 'theme.css')
+        const target = path.resolve(base, rel)
+        const relCheck = path.relative(base, target)
+        if (relCheck === '..' || relCheck.startsWith('..' + path.sep) || path.isAbsolute(relCheck)) throw new Error(`out escapes project root: ${rel}`)
+        fs.mkdirSync(path.dirname(target), { recursive: true })
+        fs.writeFileSync(target, pair.css.endsWith('\n') ? pair.css : pair.css + '\n')
+        return { seed: pair.light.seed, seedHct: pair.light.seedHct, scheme, style: 'light + dark', written: path.relative(base, target), bytes: Buffer.byteLength(pair.css, 'utf8') }
+      }
+
+      const one = await buildTheme({ seed, scheme, dark, contrast })
+      const paletteTable = action === 'palette'
+        ? Object.fromEntries(Object.entries(one.palettes).map(([name, pal]) => [name, TONES.map((t) => `${t}:${pal.tones[t]}`).join(' ')]))
+        : null
+      const keyRoles = {
+        primary: one.roles.primary,
+        'on-primary': one.roles['on-primary'],
+        'primary-container': one.roles['primary-container'],
+        surface: one.roles.surface,
+        'on-surface': one.roles['on-surface'],
+        'surface-container-high': one.roles['surface-container-high'],
+        outline: one.roles.outline,
+        'outline-variant': one.roles['outline-variant'],
+        tertiary: one.roles.tertiary,
+      }
+      const note = [
+        `roles: ${Object.keys(one.roles).length} · palettes: ${Object.keys(one.palettes).length} × 13 tones`,
+        action === 'summary' ? 'call again with action:"palette" for all 13 tones per palette, action:"css" for the stylesheet, action:"write" to save it' : null,
+        scheme === 'expressive' && one.palettes.primary.hex !== one.seed ? `expressive detaches hue: primary lands on ${one.palettes.primary.hex}, not the seed — use scheme:"fidelity" to keep the brand hue` : null,
+      ].filter(Boolean).join('\n')
+      return { seed: one.seed, seedHct: one.seedHct, scheme, style: one.style, contrast: one.contrast, roleCount: Object.keys(one.roles).length, paletteTable, keyRoles, note }
+    },
+  }
+}
+
 // ---- detector (optional impeccable CLI, else built-in rules) --------------------------------
 function readDetectBaselines() { try { return JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')) || {} } catch { return {} } }
 function writeDetectBaselines(map) { try { fs.mkdirSync(INSTALL_ROOT, { recursive: true }); fs.writeFileSync(BASELINE_FILE, JSON.stringify(map, null, 2) + '\n') } catch { /* best effort */ } }
@@ -693,7 +782,7 @@ export function apply(ctx, config) {
     workingDirectoryService = wdCtx.workingDirectory || null
   })
 
-  const definitions = [statusTool(settings, hooks), depsTool(settings, hooks), surfaceTool(settings, hooks), modeTool(settings, hooks), detectTool(settings, hooks)]
+  const definitions = [statusTool(settings, hooks), depsTool(settings, hooks), surfaceTool(settings, hooks), modeTool(settings, hooks), themeTool(settings), detectTool(settings, hooks)]
   ctx.effect(() => {
     const disposers = []
     try {

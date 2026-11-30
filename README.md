@@ -43,7 +43,9 @@ dsh-unslop/
 ├─ mcp/
 │  ├─ server.mjs          ★ 独立 MCP server（任何 MCP 宿主都能直连）
 │  ├─ detect.mjs          离线确定性 slop 检测（~25 条规则 + 饱和评分）
+│  ├─ theme.mjs           种子色 → M3/M3E 色板（纯模块，可独立搬走）
 │  └─ render-check.mjs    Playwright 渲染级 QA
+├─ vendor/                vendored 的 Google 官方色彩算法（Apache-2.0）
 ├─ skills/unslop/
 │  ├─ SKILL.md            vendored 上游技能（CC BY 4.0）
 │  ├─ references/*.md      signs / tokens / visuals / refs / effects / rtl
@@ -64,7 +66,7 @@ dsh-unslop/
 - **resources**：`unslop://reference/<name>`（懒加载，共 14 篇：6 篇 unslop + 8 篇 md3e）
 - **prompts**：`unslop {target,language,mode}` — 按语言分支的 audit → direction → nine passes 编排 prompt
 
-在 dsh 里，四个 tool 注册为 `mcp__unslop__*`；resources 通过 `unslop_read` 也能读（dsh 的工具注册表只吃 tools）。另有四个 host 直连工具：`unslop_status`（探测）、`unslop_deps`（检查/安装 Playwright、ffmpeg）、`unslop_surface`（工具面）、`unslop_mode`（设计档位）、`unslop_detect`（量化检测）。
+在 dsh 里，四个 tool 注册为 `mcp__unslop__*`；resources 通过 `unslop_read` 也能读（dsh 的工具注册表只吃 tools）。另有六个 host 直连工具：`unslop_status`（探测）、`unslop_deps`（检查/安装 Playwright、ffmpeg）、`unslop_surface`（工具面）、`unslop_mode`（设计档位）、`unslop_theme`（主题生成）、`unslop_detect`（量化检测）。
 
 ## 输入框 chip
 
@@ -117,6 +119,26 @@ unslop_read {"name":"md3e-typography","section":"15 roles"}    # 只读这一章
 
 > 说明：`4/4` 是**工具**数（references / read / snapshot / story），M3E 的细则不占工具位，而是磁盘上的 markdown 由 `unslop_read` 按需加载——所以工具只有 4 个，内容可以无限扩。
 
+## 主题生成 `unslop_theme`
+
+从**一个种子色**确定性地生成整套 M3 / M3E 色板——用 Google 官方的色彩算法，不靠估计。
+
+```
+unslop_theme {"seed":"#0B57D0","scheme":"fidelity"}            # 摘要：seed HCT + 关键 role
+unslop_theme {"seed":"#0B57D0","action":"palette"}             # 6 组 × 13 音阶全表
+unslop_theme {"seed":"#0B57D0","action":"write","out":"src/theme.css"}   # 落盘（含明暗两套）
+```
+
+输出：**6 组调色板 × 13 音阶（0–100）= 78 个色值**，**49 个 color role**，以及可直接用的 CSS（`:root` + `[data-theme="dark"]` + `prefers-color-scheme`）。
+
+**为什么要工具而不是让模型算**：HCT（CAM16 + L\*）不是能手算的东西。更关键的是——检测器只验证「有没有 token 层」，**不验证色值算得对不对**。一个命名规范但算错的色板能拿 100 分。
+
+九种 scheme：`expressive`（M3E 默认，色相会脱离种子）、`fidelity`（最贴近品牌色）、`content`、`tonal-spot`、`vibrant`、`neutral`、`monochrome`、`rainbow`、`fruit-salad`。
+
+> ⚠️ **scheme 的选择很关键**：`expressive` 会故意把色相从种子上移开（seed `#0B57D0` 的 primary 会落到绿色 `#2e6a3a`）。要保住品牌色必须用 `fidelity`。工具在摘要里会提醒这一点。
+
+底层 vendor 了 [material-color-utilities](https://github.com/material-foundation/material-color-utilities) 0.3.0（Apache-2.0，Google 官方），放在 `vendor/`，零 npm 运行时依赖。
+
 ## 量化检测 `unslop_detect`（可选 impeccable）
 
 一个**离线、确定性**的 slop 检测器，给界面打 **0–100 分**（越高越干净）并列出问题（`file:line` + 规则 + 说明），让"改前改后到底好多少"变成可量化：
@@ -157,7 +179,7 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 
 | DSH 客户端 | 平台 | 状态 |
 |---|---|---|
-| `0.2.2-rc.1` | Windows | ✅ 本机实测：Host 半 / 5 个 `unslop_*` 工具 / `/unslop/api/*` 路由 / 输入框 chip 均与该版本已跑的 rust-anything 同一套内部接口 |
+| `0.2.2-rc.1` | Windows | ✅ 本机实测：Host 半 / 6 个 `unslop_*` 工具 / `/unslop/api/*` 路由 / 输入框 chip 均与该版本已跑的 rust-anything 同一套内部接口 |
 | `0.2.2-rc.3` | Windows | ✅ 端到端验证（Host + MCP + skill + chip） |
 
 插件依赖若干净内部接口：`ctx.tools.register`、`ctx.inject(['webServer'])` / `webServer.register({kind:'exact'})`、`ctx.workingDirectory`、`ctx.slots.inject('conversation.input.left', …)`、`window.__ModuleLoader__.load`。DSH 升级可能改变它们——升级后先跑 `npm test` 再看 `unslop_status`。

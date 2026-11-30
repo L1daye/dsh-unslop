@@ -18,3 +18,21 @@ packaging around it are original to this plugin (MIT). Per CC BY 4.0, the unslop
 
 Attribution requirement: any redistribution or adaptation of the unslop skill content must credit
 Damir Sokolovsky and link back to the repository above.
+
+## material-color-utilities
+
+The theme generator (`mcp/theme.mjs`) vendors Google's official colour algorithms rather than
+reimplementing HCT:
+
+- Source: https://github.com/material-foundation/material-color-utilities
+- Package: `@material/material-color-utilities` **0.3.0**
+- License: **Apache-2.0** — full text at `vendor/material-color-utilities/LICENSE`
+- Copyright 2021–2023 Google LLC
+
+Vendored verbatim under `vendor/material-color-utilities/` (the published npm tarball, minus `.js.map`
+source maps, which are build artefacts). No files were patched: 0.3.0 is used precisely because its
+published build has no extensionless ESM imports, unlike 0.4.0.
+
+The algorithm is not modified. `mcp/theme.mjs` is original to this plugin (MIT) and only calls into it:
+it parses a seed colour, drives the official `Scheme*` classes, and renders the resulting roles as CSS.
+
