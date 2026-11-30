@@ -69,6 +69,17 @@ try {
   const mo = scanPath(path.join(dir, 'money.html'))
   ok('file-level: mixed money formats detected', (mo.counts['mixed-number-format'] || 0) >= 1)
 
+  // regression: a uniform two-decimal page must NOT be flagged. `[\d,]*` backtracks, so the old
+  // negative-lookahead pair counted `$18,472.60` as an integer too.
+  const uniform = `<span>$18,472.60</span><span>$1,284.40</span><span>$49.00</span>`
+  const intOnly = `<span>$49</span><span>$8</span>`
+  fs.writeFileSync(path.join(dir, 'uniform.html'), uniform)
+  fs.writeFileSync(path.join(dir, 'intonly.html'), intOnly)
+  ok('uniform decimals NOT flagged as mixed', (scanPath(path.join(dir, 'uniform.html')).counts['mixed-number-format'] || 0) === 0)
+  ok('all-integer page NOT flagged as mixed', (scanPath(path.join(dir, 'intonly.html')).counts['mixed-number-format'] || 0) === 0)
+  fs.writeFileSync(path.join(dir, 'real-mixed.html'), uniform + intOnly)
+  ok('genuinely mixed still flagged', (scanPath(path.join(dir, 'real-mixed.html')).counts['mixed-number-format'] || 0) >= 1)
+
   const norm = normalizeImpeccable({ results: [
     { file: 'a.tsx', line: 3, rule: 'gradient-text', severity: 'P0', message: 'gradient text' },
     { file: 'a.tsx', line: 9, rule: 'tiny-font', severity: 'P3', message: 'tiny' },

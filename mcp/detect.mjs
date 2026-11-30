@@ -87,7 +87,16 @@ export const FILE_RULES_M3E = [
 const FILE_RULES = [
   {
     id: 'mixed-number-format', sev: 'medium', msg: '同一文件数字格式混用（整数与两位小数并存）',
-    test: (text) => /[$¥€£]\s?\d[\d,]*\.\d{2}\b/.test(text) && /\$\s?\d[\d,]*(?!\.\d)\b/.test(text),
+    // Collect every money token once, then ask whether both shapes exist. A regex pair with a
+    // negative lookahead is not enough: `[\d,]*` backtracks and lets `(?!\.\d)` pass mid-number,
+    // so `$18,472.60` used to be counted as an integer.
+    test: (text) => {
+      const tokens = [...text.matchAll(/[$¥€£]\s?\d[\d,]*(?:\.\d+)?/g)].map((m) => m[0])
+      if (tokens.length < 2) return false
+      const hasDecimal = tokens.some((t) => /\.\d{2}$/.test(t))
+      const hasInteger = tokens.some((t) => !/\.\d/.test(t))
+      return hasDecimal && hasInteger
+    },
   },
   {
     id: 'many-text-tints', sev: 'low', msg: '近似文字色过多（text-white/NN 多档并存）',
