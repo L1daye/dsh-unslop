@@ -20,7 +20,7 @@ index.js[EE9L]: F:插件 Host 半：MCP 客户端、工具面、设计档位（o
 mcp-client.js[IN7M]: F:零依赖 stdio MCP 客户端，实现 initialize/tools/resources/prompts 与换行 JSON-RPC，含 abort 竞态与死管道防护 | R:code:mcp/server.mjs | A:createUnslopClient | S:不依赖 @deepseek-ai/dsh-mcp-client；先登记 pending 再判 abort；exit 置空 child
 
 ===/<repository>/mcp/===
-detect.mjs[KA8M]: F:离线确定性 slop 检测引擎：default 档约 25 条中性规则，md3e 档切换为 M3E token 合规规则集（色板/字体/形状/动效 token 层缺失、跨色相渐变、发光、越界圆角字重字号、全大写、emoji、无限动画、transition:all），饱和评分不触底，可归一 impeccable JSON | R:code:host/index.js | A:scanPath,scoreItems,RULES,RULES_M3E,FILE_RULES_M3E | S:md3e 档不是降权而是换规则集；跳过可变字体字重区间与 Material Symbols 光学尺寸；评分 100/(1+penalty/25) 不归零；扫描路径由 host 限项目根
+detect.mjs[KA8M]: F:离线确定性 slop 检测引擎：default 档约 25 条中性规则，md3e 档切换为 M3E token 合规规则集（色板/字体/形状/动效 token 层缺失、跨色相渐变、发光、越界圆角字重字号、全大写、emoji、无限动画、transition:all），饱和评分不触底，可归一 impeccable JSON | R:code:host/index.js | A:scanPath,scoreItems,RULES,RULES_M3E,FILE_RULES_M3E | S:md3e 档不是降权而是换规则集；跳过可变字体字重区间与 Material Symbols 光学尺寸；mixed-number-format 必须先收集全部金额 token 再判形态，靠负向断言会因 [\d,]* 回溯把 $18,472.60 误判成整数；评分 100/(1+penalty/25) 不归零
 render-check.mjs[TQ6T]: F:Playwright 渲染级 QA：在 1440/390 打开本地页面，测横向溢出 / 对比度<4.5 / 渲染最小字号 / 触控目标，输出 JSON | R:code:mcp/detect.mjs | A:- | S:有 Playwright 才运行否则退出码 3；仅本地 file/http 页面；供 detectTool 的 render:true 调用
 server.mjs[MN9L]: F:与宿主无关的 MCP stdio server：4 tool、14 reference（6 unslop + 8 md3e，支持 outline 与 section 分章读取）、1 prompt | R:code:host/index.js | A:containPath,handle,splitChapters,readSection | S:unslop_read 支持 outline:true 与 section 子串匹配按章读，避免一次读入 7.5k tokens；非对象消息回 -32600；路径限项目根
 
