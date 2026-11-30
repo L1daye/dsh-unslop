@@ -109,6 +109,8 @@ unslop_theme {"seed":"#0B57D0","action":"write","out":"src/theme.css"}   # 落�
 
 九种 scheme：`expressive`（M3E 默认）、`fidelity`（最贴近品牌色）、`content`、`tonal-spot`、`vibrant`、`neutral`、`monochrome`、`rainbow`、`fruit-salad`。
 
+> ⚠️ **种子会染色每一个表面。** `fidelity` 下 neutral 调色板取种子的色相、chroma 取 1/8，所以高饱和种子会染色背景和所有容器，不只是强调色。种子 chroma 超过 65 时，深色界面会发闷、满强度强调色会刺眼——工具会报出 neutral 的 chroma 并警告（详见 `md3e-color` 第 3 节）。
+
 > ⚠️ **scheme 的选择很关键**：`expressive` 会故意把色相从种子上移开（seed `#0B57D0` 的 primary 会落到绿色 `#2e6a3a`）。要保住品牌色必须用 `fidelity`。工具在摘要里会提醒。
 
 底层 vendor 了 Google 官方的色彩算法（Apache-2.0），放在 `vendor/`，零 npm 运行时依赖。每次输出都会标注所用版本——**因为不同版本对同一 seed 会给出不同色值**，校验旧项目时要先对齐版本（细节见文末「实现细节」）。

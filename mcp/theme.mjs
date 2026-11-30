@@ -130,6 +130,11 @@ export async function buildTheme(options = {}) {
     seed: hex(seedArgb),
     libVersion,
     seedHct: { h: Math.round(source.hue * 10) / 10, c: Math.round(source.chroma * 10) / 10, t: Math.round(source.tone * 10) / 10 },
+    // Every neutral surface is derived from the seed: same hue, chroma / 8 (fidelity). A saturated seed
+    // therefore tints the whole UI, which is the usual cause of "correct values that glare" — so the
+    // number is surfaced and high chroma is called out.
+    neutralChroma: palettes.neutral ? palettes.neutral.chroma : null,
+    seedWarning: seedChromaWarning(Math.round(source.chroma * 10) / 10, palettes.neutral ? palettes.neutral.chroma : null),
     scheme,
     dark,
     contrast,
@@ -138,6 +143,15 @@ export async function buildTheme(options = {}) {
     roles,
     css,
   }
+}
+
+const CHROMA_SOFT = 55
+const CHROMA_LOUD = 65
+
+function seedChromaWarning(seedChroma, neutralChroma) {
+  if (!Number.isFinite(seedChroma) || seedChroma <= CHROMA_LOUD) return null
+  const neutral = Number.isFinite(neutralChroma) ? neutralChroma : Math.round((seedChroma / 8) * 10) / 10
+  return `seed chroma ${seedChroma} is very saturated: every neutral surface inherits this hue at chroma ${neutral}, so the background and all containers will be visibly tinted, and a full-strength accent over a large area will glare. Either accept the tint deliberately and keep accent areas tiny (md3e-audit G7), or seed with a calmer relative of the same hue (chroma ${CHROMA_SOFT} or below) and paint the true brand colour only in small places.`
 }
 
 function renderCss({ seed, scheme, dark, contrast, roles, palettes, selector, header = true, libVersion = 'unknown' }) {

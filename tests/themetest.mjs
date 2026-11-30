@@ -44,6 +44,28 @@ try {
   ok('Fidelity primaryContainer is the raw seed tone (0.3.0 semantics)', t.roles['primary-container'] === '#0b57d0', t.roles['primary-container'])
   ok('Fidelity primaryContainer is identical in light and dark (0.3.0 dropped Albers)', (await buildTheme({ seed: '#0B57D0', scheme: 'fidelity', dark: true })).roles['primary-container'] === '#0b57d0')
 
+  // ---- the seed tints every surface -------------------------------------------------
+  // neutral.chroma = seed.chroma / 8 and neutral.hue = seed.hue, so a saturated seed tints the whole
+  // UI. A page can be fully compliant and still glare because of this; the tool must surface the number
+  // and warn, or the designer has no way to see why it looks muddy.
+  const loud = await buildTheme({ seed: '#BFE627', scheme: 'fidelity', dark: true })
+  ok('seed HCT chroma measured', loud.seedHct.c === 73.5, String(loud.seedHct.c))
+  ok('neutral chroma is reported', loud.neutralChroma != null && Math.abs(loud.neutralChroma - 73.5 / 8) < 0.2, String(loud.neutralChroma))
+  ok('a very saturated seed warns', typeof loud.seedWarning === 'string' && /chroma/.test(loud.seedWarning))
+  ok('the warning names the neutral tint', /neutral/.test(loud.seedWarning || ''))
+  const calm = await buildTheme({ seed: '#819B22', scheme: 'fidelity', dark: true })
+  ok('a calmer seed does not warn', calm.seedWarning === null, String(calm.seedWarning))
+  ok('calm seed still reports neutral chroma', calm.neutralChroma != null && calm.neutralChroma < 8, String(calm.neutralChroma))
+  // the tint is real, not theoretical: dark surfaces come out tinted, not neutral
+  const surfaceRgb = loud.roles.surface
+  ok('dark surface is tinted by the seed hue, not pure grey', (() => {
+    const r = parseInt(surfaceRgb.slice(1, 3), 16), g = parseInt(surfaceRgb.slice(3, 5), 16), b = parseInt(surfaceRgb.slice(5, 7), 16)
+    return Math.max(r, g, b) - Math.min(r, g, b) >= 3
+  })(), surfaceRgb)
+  // warning is carried through the pair helper too
+  const loudPair = await buildThemePair({ seed: '#BFE627' })
+  ok('pair results carry the warning', typeof loudPair.light.seedWarning === 'string')
+
   // ---- pinned against Google's algorithm (SchemeFidelity, seed #0B57D0) --------------
   // These are the values the Material algorithm produces; if the vendored library is swapped for a
   // broken build, or the seed is parsed differently, this fails.

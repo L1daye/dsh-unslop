@@ -109,6 +109,8 @@ Output: **6 palettes × 13 tones = 78 colours**, **49 semantic roles**, and a re
 
 Nine schemes: `expressive` (the M3E default), `fidelity` (closest to the brand hue), `content`, `tonal-spot`, `vibrant`, `neutral`, `monochrome`, `rainbow`, `fruit-salad`.
 
+> ⚠️ **The seed tints every surface.** Under `fidelity` the neutral palette takes the seed hue at chroma/8, so a saturated seed colours the background and every container, not just the accent. A seed above chroma 65 makes a dark UI read as muddy and a full-strength accent glare — the tool reports the neutral chroma and warns (see `md3e-color` section 3).
+
 > ⚠️ **The scheme choice matters.** `expressive` deliberately moves hue away from the seed — seed `#0B57D0` lands on green `#2e6a3a`. To keep a brand colour you must use `fidelity`. The tool warns about this in its summary.
 
 Google's colour algorithm is vendored (Apache-2.0) under `vendor/`, so there are no npm runtime dependencies. Every result stamps the algorithm version — **different versions produce different values from the same seed**, so align versions before validating an older project (see "Colour library version differences" at the end).

@@ -441,7 +441,7 @@ function themeTool(settings) {
         if (v.written) {
           lines.push(`unslop_theme  wrote ${v.written}  (${v.bytes} bytes)`)
         } else {
-          lines.push(`unslop_theme  seed ${v.seed}  HCT ${v.seedHct.h} / ${v.seedHct.c} / ${v.seedHct.t}  scheme ${v.scheme}  ${v.style}  lib ${v.libVersion || "?"}`)
+          lines.push(`unslop_theme  seed ${v.seed}  HCT ${v.seedHct.h} / ${v.seedHct.c} / ${v.seedHct.t}  scheme ${v.scheme}  ${v.style}  lib ${v.libVersion || "?"}${v.neutralChroma != null ? `  neutral chroma ${v.neutralChroma}` : ""}`)
         }
         if (v.paletteTable) {
           lines.push('')
@@ -451,6 +451,7 @@ function themeTool(settings) {
           lines.push('')
           lines.push(Object.entries(v.keyRoles).map(([k, c]) => `${k} ${c}`).join('   '))
         }
+        if (v.seedWarning) lines.push('', '⚠ ' + v.seedWarning)
         if (v.note) lines.push('', v.note)
         return [{ type: 'text', text: lines.join('\n') }]
       },
@@ -468,7 +469,7 @@ function themeTool(settings) {
       if (action === 'css' || action === 'write') {
         const pair = await buildThemePair({ seed, scheme, contrast })
         if (action === 'css') {
-          return { seed: pair.light.seed, libVersion: pair.light.libVersion, seedHct: pair.light.seedHct, scheme, style: "light + dark", css: pair.css, cssLength: pair.css.length }
+          return { seed: pair.light.seed, libVersion: pair.light.libVersion, neutralChroma: pair.light.neutralChroma, seedWarning: pair.light.seedWarning, seedHct: pair.light.seedHct, scheme, style: "light + dark", css: pair.css, cssLength: pair.css.length }
         }
         const base = resolveBaseDir(settings, exec)
         const rel = String(args?.out || 'theme.css')
@@ -477,7 +478,7 @@ function themeTool(settings) {
         if (relCheck === '..' || relCheck.startsWith('..' + path.sep) || path.isAbsolute(relCheck)) throw new Error(`out escapes project root: ${rel}`)
         fs.mkdirSync(path.dirname(target), { recursive: true })
         fs.writeFileSync(target, pair.css.endsWith('\n') ? pair.css : pair.css + '\n')
-        return { seed: pair.light.seed, libVersion: pair.light.libVersion, seedHct: pair.light.seedHct, scheme, style: "light + dark", written: path.relative(base, target), bytes: Buffer.byteLength(pair.css, 'utf8') }
+        return { seed: pair.light.seed, libVersion: pair.light.libVersion, neutralChroma: pair.light.neutralChroma, seedWarning: pair.light.seedWarning, seedHct: pair.light.seedHct, scheme, style: "light + dark", written: path.relative(base, target), bytes: Buffer.byteLength(pair.css, 'utf8') }
       }
 
       const one = await buildTheme({ seed, scheme, dark, contrast })
@@ -500,7 +501,7 @@ function themeTool(settings) {
         action === 'summary' ? 'call again with action:"palette" for all 13 tones per palette, action:"css" for the stylesheet, action:"write" to save it' : null,
         scheme === 'expressive' && one.palettes.primary.hex !== one.seed ? `expressive detaches hue: primary lands on ${one.palettes.primary.hex}, not the seed — use scheme:"fidelity" to keep the brand hue` : null,
       ].filter(Boolean).join('\n')
-      return { seed: one.seed, libVersion: one.libVersion, seedHct: one.seedHct, scheme, style: one.style, contrast: one.contrast, roleCount: Object.keys(one.roles).length, paletteTable, keyRoles, note }
+      return { seed: one.seed, libVersion: one.libVersion, neutralChroma: one.neutralChroma, seedWarning: one.seedWarning, seedHct: one.seedHct, scheme, style: one.style, contrast: one.contrast, roleCount: Object.keys(one.roles).length, paletteTable, keyRoles, note }
     },
   }
 }

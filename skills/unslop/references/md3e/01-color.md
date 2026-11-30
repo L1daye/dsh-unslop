@@ -45,7 +45,42 @@ Light theme mapping (standard):
 Dark theme: primary 80, on-primary 20, primary-container 30, on-primary-container 90, surface neutral
 6, surface-container 12–24, on-surface neutral 90.
 
-## 3. Emphasis with tonal color
+## 3. Your seed tints every surface (the mechanism people miss)
+
+The neutral palette is **derived from the seed**, not neutral in the everyday sense:
+
+```
+neutral.hue     = seed.hue
+neutral.chroma  = seed.chroma / 8        (under fidelity)
+neutral-variant.chroma = seed.chroma / 8 + 4
+```
+
+So a saturated seed does not only produce a bright accent — **it tints the background, every container,
+and every divider.** A seed with chroma 73 gives neutral chroma 9.2, which is a visible cast: at hue 122
+(yellow-green) the dark surfaces come out `#121409` / `#1e2115`, olive rather than black. On a dark UI
+that reads as muddy or sick, and the accent on top of it reads as neon. Users describe this as
+"hard on the eyes" even though every value is correct.
+
+**Seed chroma is therefore a design decision, not a detail.** Guidance:
+
+| seed chroma | What happens | When to accept it |
+|---|---|---|
+| 40–55 | surfaces carry a faint tint; accents are clear without shouting | the default for product UI |
+| 56–65 | the tint is obvious; accents need area discipline | brand colour really is this vivid |
+| **> 65** | **every surface is visibly tinted and full-strength accents glare** | almost never for large UI areas — reserve it for a logo or one small mark |
+
+Two ways out when a brand colour is very saturated:
+
+1. **Use the brand colour as the accent, not the seed.** Seed with a calmer relative of the same hue and
+   paint the true brand colour only in the small places the colour rules allow.
+2. **Accept the tint deliberately.** If the product's world really is chartreuse (a highlighter, a
+   sports drink, a night-run route marker), keep it — but then the accent must stay small and the
+   surfaces must carry no additional tint of their own.
+
+Check the number before committing: `unslop_theme` reports the neutral chroma in its summary and warns
+when the seed is above 60.
+
+## 4. Emphasis with tonal color
 
 M3E expresses with **tonal blocks**, not gradients:
 
@@ -62,7 +97,7 @@ Rules:
 - Semantic colors only carry meaning: error, and (if the product needs them) success/warning toned to
   the palette.
 
-## 4. Contrast
+## 5. Contrast
 
 | Text | Minimum |
 |---|---|
@@ -72,7 +107,7 @@ Rules:
 
 `on-*` roles are designed to pass against their container. If you tint a custom surface, re-check.
 
-## 5. Implementation notes
+## 6. Implementation notes
 
 - **Web**: Material Theme Builder emits `--md-sys-color-primary`, `--md-sys-color-on-primary`,
   `--md-sys-color-surface-container-high`, … Use those variables verbatim; do not re-map them.
