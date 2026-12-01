@@ -135,14 +135,15 @@ h1{font-size:var(--md-sys-typescale-title-large-size);font-weight:var(--md-sys-t
   // profiles use different rule sets
   ok('profiles use different rule sets', (scanPath(path.join(m3eDir, 'fake.html')).counts['m3e-no-color-roles'] || 0) === 0)
 
-  // ---- expressiveness: compliant M3 is not M3E --------------------------------------
-  // A page can pass every compliance check and still be quiet, calm, anonymous M3. These two rules are
-  // the mechanically checkable part of md3e-audit section G, so they must fire on the quiet page and
-  // stay silent on the expressive one — the failure mode this guards is a real deliverable (a run
-  // tracker built to M3E) that scored 100 while looking like standard M3.
+  // ---- expressiveness: what the score can and cannot see -------------------------------
+  // Section G is a ceiling, not a checklist: one accent and no stagger are complete answers. The only
+  // honest mechanical floor is "is there an emphasis slot at all" — so m3e-mono-accent fires solely on a
+  // page with zero accent roles, and m3e-no-stagger was retired. That rule turned "add a stagger" into a
+  // requirement, which is exactly how expressive turns into busy.
   const tokenBase = `--md-sys-color-primary:#875200;--md-sys-color-secondary:#775836;--md-sys-color-tertiary:#00658b;` +
+    `--md-sys-color-surface:#fff8f6;--md-sys-color-on-surface:#241916;` +
     `--md-sys-typescale-title-large-size:22px;--md-sys-shape-corner-md:12px;--md-sys-motion-spatial-default:350ms;`
-  // Compliant, but: one accent actually used, one entrance with no stagger.
+  // Compliant, one accent doing a job, one entrance with no stagger — a complete answer, not a defect.
   const quiet = `<!doctype html><html><head><style>
 :root{${tokenBase}}
 .a{background:var(--md-sys-color-primary);border-radius:var(--md-sys-shape-corner-md);transition:color var(--md-sys-motion-spatial-default)}
@@ -159,19 +160,29 @@ h1{font-size:var(--md-sys-typescale-title-large-size);font-weight:var(--md-sys-t
 .d{background:var(--md-sys-color-tertiary);border-color:var(--md-sys-color-tertiary)}
 .e{color:var(--md-sys-color-tertiary)}
 </style></head><body><div class="a b c d e">42.6</div></body></html>`
+  // Same tokens, but nothing in the accent slots at all: the one thing the score can honestly catch.
+  const flat = `<!doctype html><html><head><style>
+:root{${tokenBase}}
+.a{color:var(--md-sys-color-on-surface);background:var(--md-sys-color-surface);border-radius:var(--md-sys-shape-corner-md)}
+</style></head><body><div class="a">42.6</div></body></html>`
   fs.writeFileSync(path.join(m3eDir, 'quiet.html'), quiet)
   fs.writeFileSync(path.join(m3eDir, 'expressive.html'), expressive)
+  fs.writeFileSync(path.join(m3eDir, 'flat.html'), flat)
 
   const quietScan = scanPath(path.join(m3eDir, 'quiet.html'), { profile: 'md3e' })
-  ok('quiet M3 page fires mono-accent', (quietScan.counts['m3e-mono-accent'] || 0) >= 1)
-  ok('quiet M3 page fires no-stagger', (quietScan.counts['m3e-no-stagger'] || 0) >= 1)
-  ok('quiet M3 page still scores well on compliance', quietScan.score >= 70, `score=${quietScan.score}`)
+  ok('one accent is a complete answer (no mono-accent)', (quietScan.counts['m3e-mono-accent'] || 0) === 0)
+  ok('stagger is optional (no-stagger rule retired)', (quietScan.counts['m3e-no-stagger'] || 0) === 0)
+  ok('quiet page still scores well on compliance', quietScan.score >= 70, `score=${quietScan.score}`)
 
   const expScan = scanPath(path.join(m3eDir, 'expressive.html'), { profile: 'md3e' })
   ok('expressive page does NOT fire mono-accent', (expScan.counts['m3e-mono-accent'] || 0) === 0)
-  ok('expressive page does NOT fire no-stagger', (expScan.counts['m3e-no-stagger'] || 0) === 0)
   ok('expressive page scores 100', expScan.score === 100, `score=${expScan.score}`)
-  ok('expressiveness rules do not leak into the default profile', (scanPath(path.join(m3eDir, 'quiet.html')).counts['m3e-no-stagger'] || 0) === 0)
+
+  const flatScan = scanPath(path.join(m3eDir, 'flat.html'), { profile: 'md3e' })
+  ok('a page with no accent slot at all fires mono-accent', (flatScan.counts['m3e-mono-accent'] || 0) >= 1)
+  ok('retired rule stays retired on every fixture', ['quiet', 'expressive', 'flat']
+    .every((f) => (scanPath(path.join(m3eDir, f + '.html'), { profile: 'md3e' }).counts['m3e-no-stagger'] || 0) === 0))
+  ok('expressiveness rules do not leak into the default profile', (scanPath(path.join(m3eDir, 'flat.html')).counts['m3e-mono-accent'] || 0) === 0)
   try { fs.rmSync(m3eDir, { recursive: true, force: true }) } catch {}
 } catch (e) {
   fail++; console.error('  FAIL exception: ' + e.message)

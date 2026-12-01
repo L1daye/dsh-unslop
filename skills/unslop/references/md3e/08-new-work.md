@@ -7,6 +7,11 @@ then the screens. This doc is the procedure for that.
 Read `md3e-overview` first; the token values live in `md3e-color`, `md3e-typography`, `md3e-shape`,
 `md3e-motion`, `md3e-components` and `md3e-layout`.
 
+> **实现优先用组件库，别照文档手抄。** 装了 `dsh-m3e-kit` 时，先 `m3e_kit {action:"list"}`，
+> 用 `copy` 把 `m3e.css` / `m3e-theme.css` / `m3e.js` 落进项目，再按 `m3e_kit {action:"html"}` 的标记组装。
+> 字阶、圆角、弹簧曲线、48dp 热区、状态表达都在那里，手抄一遍只会漂移。
+> 这套文档解释**为什么**这样定；组件库负责**做得对**。没有装那个插件时才回到手写，并按 `md3e-audit` 收尾。
+
 ## Why the nine passes don't apply
 
 | Remediation | Greenfield |
@@ -52,7 +57,7 @@ exist yet:
 - which single data moment carries the screen, and at which display size
 - which two or three accents do work, and what each one owns
 - where the one large shape goes (16 or 28), and what state change morphs it
-- where the staggered entrance lands, and how many items it covers
+- whether there is an entrance stagger at all, and if so where it lands and how many items it covers
 - which M3E component earns its place
 
 If you leave these to the end, the audit checklist's guardrail wins: every move looks like a risk, each

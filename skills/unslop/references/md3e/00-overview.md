@@ -19,7 +19,7 @@ tells — and still be the wrong answer when the brief says Expressive. Complian
 | Colour | one accent, everything else neutral | two or three accents, each with a job, and generous colour **area** |
 | Type | correct roles, quiet scale | display sizes used boldly, emphasized contrast that is visible |
 | Shape | 8–12 on most containers | 16–28 on hero containers, shape morph on state change |
-| Motion | one easing curve, one fade-and-rise | spring with slight overshoot, staggered entrance |
+| Motion | one easing curve, one fade-and-rise | spring with slight overshoot; a staggered entrance is available, not required |
 | Components | the standard set | FAB menu, split button, button group, floating toolbar, shape-morph toggle, expressive loading |
 | Feeling | calm, correct, a little anonymous | energetic, opinionated, recognisably this product |
 
