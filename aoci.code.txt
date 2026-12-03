@@ -17,7 +17,7 @@ package.json[FV7T]: F:npm 包元数据，type=module，exports host/client/mcp�
 
 ===/<repository>/host/===
 http-util.js[IN6S]: F:管理路由的 HTTP 外壳，含每进程随机 Bearer、loopback Host/Origin 加源地址围栏与共享辅助函数 | R:code:host/index.js | A:- | S:非 loopback 的 Host/Origin/remoteAddress 一律拒绝；token 用 timingSafeEqual 比较
-index.js[EE9L]: F:插件 Host 半：MCP 客户端、工具面、设计档位（off/unslop/md3e）、theme/detect 等六个工具与 /unslop/api 路由 | R:code:host/mcp-client.js,code:mcp/server.mjs,code:host/http-util.js,code:mcp/detect.mjs,code:mcp/theme.mjs | A:apply,startClient,modeTool,themeTool,detectTool | S:theme 摘要必须显示 neutral chroma 与种子警告——否则设计者看不出"为什么合规却刺眼"；theme 落盘 out 必须收敛在项目根；mode=off 同时下线工具；theme 工具描述与 md3e 技能文案都写明官方组件库的主题组件才是配色权威、本工具只是近似（实测同名 expressive 色相不同、49 vs 53 role）；从零新建不在本档职责内
+index.js[EE9L]: F:插件 Host 半：MCP 客户端、工具面、设计档位（off/unslop/md3e）、theme/detect 等六个工具与 /unslop/api 路由 | R:code:host/mcp-client.js,code:mcp/server.mjs,code:host/http-util.js,code:mcp/detect.mjs,code:mcp/theme.mjs | A:apply,startClient,modeTool,themeTool,detectTool | S:theme 摘要必须显示 neutral chroma 与种子警告——否则设计者看不出"为什么合规却刺眼"；theme 落盘 out 必须收敛在项目根；mode=off 同时下线工具；theme 工具描述与 md3e 技能文案都写明官方组件库的主题组件才是配色权威、本工具只是近似（实测同名 expressive 色相不同、49 vs 53 role）；从零新建不在本档职责内；装进 SKILL.md 的 preamble 里写死的数字要跟着实测走，上一轮 7.5k 已过时
 mcp-client.js[IN7M]: F:零依赖 stdio MCP 客户端，实现 initialize/tools/resources/prompts 与换行 JSON-RPC，含 abort 竞态与死管道防护；版本同样从 package.json 读 | R:code:mcp/server.mjs | A:createUnslopClient,readOwnVersion | S:不依赖 @deepseek-ai/dsh-mcp-client；先登记 pending 再判 abort；exit 置空 child；版本不得硬编码
 
 ===/<repository>/mcp/===
@@ -44,7 +44,7 @@ story.mjs[XU8L]: F:从 story.html 用 Playwright 逐帧渲染、ffmpeg 合成方
 
 ===/<repository>/skills/unslop/references/md3e/===
 00-overview.md[SL8S]: F:M3E 总览：token 系统思路、M3-vs-M3E 对照（合规只是下限）、表达-vs-slop 边界、九个 pass 映射、按章读取的路由表与最小阅读顺序 | R:code:skills/unslop/references/md3e/07-audit-checklist.md,code:skills/unslop/references/md3e/08-new-work.md | A:- | S:必须先讲清"完全合规的 M3 页面 ≠ M3E"；对照表里错峰写成"可用但非必需"，不是硬要求；9 篇合计约 12.6k tokens（8 篇 10.8k），禁止整组读；路由表把"从零新建"标为本档不承接
-01-color.md[SL8S]: F:M3E 色彩：5 个 key color、13 音阶调色板、全部 color role、明暗映射、种子染色所有表面的机制与 chroma 指南、对比度与禁渐变规则 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:第 3 节是关键：neutral 取种子色相、chroma 取 1/8，所以高饱和种子会染色全部表面——这是"合规却刺眼"最常见的原因；颜色只从 role/调色板取；禁止 hue-to-hue 渐变与彩色发光；工具与权威段落写明 unslop_theme 只是近似、官方 <m3e-theme> 才是准（实测 expressive 色相不同、49 vs 53）
+01-color.md[SL8S]: F:M3E 色彩：5 个 key color、13 音阶调色板、全部 color role、明暗映射、种子染色所有表面的机制与 chroma 指南、对比度与禁渐变规则 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:第 3 节是关键：neutral 取种子色相、chroma 取 1/8，所以高饱和种子会染色全部表面——这是"合规却刺眼"最常见的原因；警告阈值是 chroma 65（theme.mjs 的 CHROMA_LOUD），不是 60；颜色只从 role/调色板取；禁止 hue-to-hue 渐变与彩色发光；工具与权威段落写明 unslop_theme 只是近似、官方组件才是准（实测 expressive 色相不同、49 vs 53）
 02-typography.md[SL8T]: F:M3E 字体：15 个 type role 的尺寸/行高/字重/字距、emphasized 变体、角色选择表与规则 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:只用 15 个 role；sentence case；每屏最多一个 emphasized；最小 11px
 03-shape.md[SL8T]: F:M3E 形状：圆角尺度 4/8/12/16/28/full、命名 token 间的形变、35 个 Material Shape 词汇表与合法落点、形状与 slop 的界线、实现方式 | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:形状库是 M3E 最易识别的部分，多数构建只做圆角矩形就是漏了它；词汇表是封闭的，表外形状即 slop；形状按职责计数而非每屏一个——FAB、头像、加载器可共存，抢同一视觉焦点就删一个，且每个都要答出它替掉了什么；绝不放在文字或数据后面；数据密集页可以合法地不用，但要说明理由
 04-motion.md[SL7T]: F:M3E 动效：spatial/effects 弹簧 token、Expressive 与 Standard 两套、damping/stiffness 值、CSS 回退与 reduced-motion | R:code:skills/unslop/references/md3e/00-overview.md | A:- | S:spatial 可过冲、effects 绝不过冲；只动 transform/opacity/颜色；尊重 reduced-motion

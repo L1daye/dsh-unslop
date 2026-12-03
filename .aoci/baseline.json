@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-21T11:49:08Z",
-  "updated_at": "2026-12-03T10:12:18Z",
+  "updated_at": "2026-12-03T10:17:54Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -53,9 +53,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "3b8ca0bb69fbb03e37a27d7f904537c3a64eee948c695fa577345e838125d0c4",
-      "size": 14852,
-      "normalized_sha256": "3b8ca0bb69fbb03e37a27d7f904537c3a64eee948c695fa577345e838125d0c4"
+      "sha256": "b10887075e5f85bcda803e9f20ccf5dc3130eb9ba8cef52147e6cc531e1729a4",
+      "size": 15011,
+      "normalized_sha256": "b10887075e5f85bcda803e9f20ccf5dc3130eb9ba8cef52147e6cc531e1729a4"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -150,9 +150,9 @@
     },
     "host/index.js": {
       "role": "index",
-      "sha256": "d8fad574390176343f17ec33d0ddd33009ff78dabd37882417dd46cbe1024f50",
-      "size": 45075,
-      "normalized_sha256": "d8fad574390176343f17ec33d0ddd33009ff78dabd37882417dd46cbe1024f50"
+      "sha256": "e498531eb5de541bbf384eebce4625bac737c644bcc40b870a5109a7840a3732",
+      "size": 45076,
+      "normalized_sha256": "e498531eb5de541bbf384eebce4625bac737c644bcc40b870a5109a7840a3732"
     },
     "host/mcp-client.js": {
       "role": "index",
@@ -222,9 +222,9 @@
     },
     "skills/unslop/references/md3e/01-color.md": {
       "role": "index",
-      "sha256": "cd5c363fac70a3c281e3d45dd5b34492fda9c7f8bc3fb1fa7d38404c1a7b4367",
+      "sha256": "c0452b00c6d2f4f2fece974de144cb203981d963a229e3dd9ee079ab317d7441",
       "size": 5785,
-      "normalized_sha256": "cd5c363fac70a3c281e3d45dd5b34492fda9c7f8bc3fb1fa7d38404c1a7b4367"
+      "normalized_sha256": "c0452b00c6d2f4f2fece974de144cb203981d963a229e3dd9ee079ab317d7441"
     },
     "skills/unslop/references/md3e/02-typography.md": {
       "role": "index",
