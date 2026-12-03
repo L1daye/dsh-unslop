@@ -168,7 +168,7 @@ Harness the tools appear as mcp__unslop__*; if they are missing, call unslop_sta
 unslop_deps to see how to install Playwright/Chromium (only needed for snapshot and story).
 FIRST read MODE.md in this skill folder: it names the active design language (off / unslop / md3e).
 - mode=unslop -> the original method: audit with signs.md, values from tokens.md, nine passes.
-- mode=md3e -> Material 3 Expressive: read md3e-overview, then read ONLY the chapters you need with unslop_read {name, outline:true} + {name, section:'...'} (the set is ~7.5k tokens; do not read it whole), audit with md3e-audit.
+- mode=md3e -> Material 3 Expressive: read md3e-overview, then read ONLY the chapters you need with unslop_read {name, outline:true} + {name, section:'...'} (the set is ~12.6k tokens; do not read it whole), audit with md3e-audit.
 - mode=off -> do not apply design guidance.
 Read references with the unslop_read tool rather than opening files. For a quantified before/after,
 call unslop_detect {path, action:"baseline"} before fixing and {action:"compare"} after; it uses the
