@@ -89,7 +89,7 @@ unslop_read {"name":"md3e-typography","section":"15 roles"}    # just that chapt
 | Weights are legal | 400–700 (900 fails outright) |
 | Motion uses the standard curves | Standard duration and easing variables; no infinite loops, no `transition:all` |
 | Banned tells | Hue-to-hue gradients, coloured glows, ALL CAPS labels, emoji as icons, full-radius cards |
-| Expressiveness (section G) | At least one accent doing a named job, spring motion on state change, shape budget 0–1, accent area kept tiny — a **compliant M3 page is not M3E**, but G is a ceiling, not a checklist: one accent and no stagger are complete answers |
+| Expressiveness (section G) | At least one accent doing a named job, spring motion on state change, every non-rectangular shape naming what it replaced, accent area kept tiny — a **compliant M3 page is not M3E**, but G is a ceiling, not a checklist: one accent and no stagger are complete answers |
 
 Measured discrimination: **a page actually built on M3E scores 100; one that merely looks bold (gradients, glows, 900 weights, a screenful of pills, no system behind it) scores 4.**
 

@@ -4,9 +4,6 @@
 // colour role, light and dark, plus a ready-to-paste CSS block). No plugin, host or MCP coupling, so
 // this module can be lifted into another plugin unchanged.
 //
-// 同源副本：`dsh-m3e-kit/vendor/theme.mjs`（组件库插件自带一份，两者逐字节相同）。
-// 改这个文件就要同步那边；反之亦然。改完各跑一遍自己的测试，色号必须一致。
-//
 // The maths is NOT reimplemented. It vendors Google's official @material/material-color-utilities
 // (Apache-2.0, see vendor/material-color-utilities/LICENSE). Reimplementing HCT would introduce exactly
 // the kind of subtle error this tool exists to prevent.

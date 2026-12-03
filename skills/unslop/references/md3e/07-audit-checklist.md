@@ -71,7 +71,7 @@ not a clean one.
 | G5 | 动效发生在状态变化 | 位移/形变用 spatial 弹簧（可以过冲），颜色/透明度用 effects。**错峰可选**：最多一次，覆盖不超过六个元素；没有错峰不算失败 |
 | G6 | One M3E-specific component | FAB menu / split button / button group / floating toolbar / shape-morph toggle / expressive loading indicator |
 | G7 | Accent area stays small | full-strength accent (`primary` / `primary-container`) covers roughly a twentieth of the screen at most. Large regions use `surface-container-*`, not accent fills. A seed with chroma > 65 makes this rule non-negotiable — a vivid hue over a large area is the most common "correct but glaring" failure |
-| G8 | 形状预算 0–1 | 最多一个非矩形轮廓，且必须能回答"它替掉了什么"（一个图标 / 一行文字 / 一条分隔线）。答不出就是装饰，删。**一个都没有是正常结果**，写清为什么 |
+| G8 | 形状预算按职责，不按数量 | 每个非矩形轮廓都要回答"它替掉了什么"（一个图标 / 一行文字 / 一条分隔线）；答不出就是装饰，删。同屏两个 silhouette 抢同一个视觉焦点时删掉一个，各管各的事就不算多。**一个都没有是正常结果**，写清为什么 |
 
 G2 有一个机械下限：`unslop_detect {profile:"md3e"}` 的 `m3e-mono-accent` 只在**整页一处 accent 都没有**时报。
 其余 G1、G3–G8 全是判断项——**分数看不见它们**，所以要逐条写结论和证据，别用 100 分冒充"表达力到位"。

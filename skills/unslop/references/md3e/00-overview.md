@@ -71,7 +71,8 @@ invents a value, the implementation is incomplete.
 
 ## How to read this set without blowing up the context
 
-The eight docs total ~7.5k tokens. Do **not** read them all up front. `unslop_read` is chapter-level:
+The eight docs (01–08) total ~10.8k tokens, and the nine together ~12.6k. Do **not** read them all up
+front. `unslop_read` is chapter-level:
 
 ```
 unslop_read {name:"md3e-typography", outline:true}            # list chapters + token cost
@@ -92,18 +93,18 @@ Route by what you are doing:
 | build something from scratch | **不在 unslop 的职责内** — 用 `dsh-m3e-mcp`（组件编目）+ `m3e-studio`（brief）。本档 `md3e-new` 只在改造时用来对顺序 |
 
 Minimum viable read for a full M3E pass: `md3e-overview` (this page) + `md3e-audit` + the specific
-chapters for the passes you touch. That is roughly 1.5–2.5k tokens instead of 7.5k.
+chapters for the passes you touch. That is roughly 3.5k tokens instead of 10.8k.
 
 ## Reading order for a full redesign
 
-1. `md3e-overview` (whole, ~900 tok) — the guardrail and the map.
+1. `md3e-overview` (whole, ~1.8k tok) — the guardrail and the map.
 2. `md3e-color` "five key colors" + "tonal palettes" (~460 tok) — decide the seed and palettes **before**
    touching code.
 3. `md3e-typography` "15 roles" (~250 tok) — map the role table once.
 4. `md3e-shape` "corner radius scale" (~260 tok) — the radius tokens.
 5. `md3e-motion` "six spring tokens" (~250 tok) — the motion tokens.
-6. `md3e-components` sections as you build them (200–400 tok each, on demand).
+6. `md3e-components` sections as you build them (50–280 tok each, on demand).
 7. `md3e-layout` "window size classes" + "elevation" (~350 tok).
-8. `md3e-audit` (whole, ~940 tok) — the final check.
+8. `md3e-audit` (whole, ~1.7k tok) — the final check.
 
-Total for a real pass: ~3k tokens, and every one of them is a value you will actually use.
+Total for a real pass: ~5k tokens, and every one of them is a value you will actually use.

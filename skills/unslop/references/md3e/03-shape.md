@@ -67,7 +67,9 @@ A shape earns its place only where it carries a job. Sanctioned placements:
 
 ### Rules
 
-- **One non-rectangular shape per screen.** Two competing silhouettes read as decoration.
+- **One non-rectangular shape per job, not one per screen.** Two silhouettes competing for the same
+  focal point read as decoration — keep the one that does a job. Shapes serving different jobs (a FAB,
+  an avatar, a loader) may coexist; if you cannot say what each one replaced, it is decoration.
 - **Never behind text or data.** Shapes carry no information; keep them off charts, tables and lists.
 - **Morph between two named shapes**, never to an arbitrary path — and only on a state change.
 - **A dense data screen may legitimately use none.** If the whole page is numbers and charts, adding a
