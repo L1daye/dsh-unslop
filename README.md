@@ -22,7 +22,7 @@ The plugin gives an agent two things:
 | Capability | What it does |
 |---|---|
 | Audit + rework | Finds every slop sign with its location, reworks by pass, keeps the product's features and content order |
-| Greenfield | A seven-step procedure: brief → direction → seed → token layer → shell → screen inventory → build one screen |
+| Scope boundary | unslop changes the design of an existing interface — it does not build new ones. The M3E set keeps a seven-step build order only as a reference for a rebuild that happens elsewhere |
 | Before/after score | `unslop_detect` baseline / compare, with the delta |
 | Palette generation | `unslop_theme` turns one seed colour into a full palette plus light/dark CSS |
 | Capture a live page | `unslop_snapshot` saves a self-contained HTML copy plus a screenshot, so a bare URL is enough |
@@ -70,9 +70,9 @@ Switching takes effect **immediately, no restart** — it writes `design.json` a
 
 **MD3E references** (the names you pass to `unslop_read`)
 
-`md3e-overview` (the token-system idea and the expressive-vs-slop line), `md3e-color` (13 tones, roles, light/dark mapping), `md3e-typography` (15 roles plus emphasized variants), `md3e-shape` (radius scale and morphing), `md3e-motion` (spring tokens and CSS fallbacks), `md3e-components` (buttons, FAB, cards, chips, navigation, lists, dialogs), `md3e-layout` (window size classes, grid, elevation, dark theme), `md3e-audit` (the pass/fail checklist), `md3e-new` (the greenfield procedure).
+`md3e-overview` (the token-system idea and the expressive-vs-slop line), `md3e-color` (13 tones, roles, light/dark mapping), `md3e-typography` (15 roles plus emphasized variants), `md3e-shape` (radius scale and morphing), `md3e-motion` (spring tokens and CSS fallbacks), `md3e-components` (buttons, FAB, cards, chips, navigation, lists, dialogs), `md3e-layout` (window size classes, grid, elevation, dark theme), `md3e-audit` (the pass/fail checklist), `md3e-new` (the build order, kept as a reference).
 
-**Chapter-level reading.** The nine documents total roughly 9.4k tokens, which is too much to read whole. List the outline, then read only the chapter you need (70–260 tokens each):
+**Chapter-level reading.** The nine documents total roughly 12.6k tokens, which is too much to read whole. List the outline, then read only the chapter you need (50–270 tokens each; the audit's G section is the outlier at ~740):
 
 ```
 unslop_read {"name":"md3e-typography","outline":true}          # chapters and their cost
@@ -125,7 +125,7 @@ unslop_detect {path:".", action:"baseline"}   # before the work
 unslop_detect {path:".", action:"compare"}    # after, with the delta (e.g. +44)
 ```
 
-It **prefers the [impeccable](https://github.com/pbakaus/impeccable) CLI** when installed (its 62 rules), otherwise falls back to **about 22 built-in rules** — zero dependencies, no network, no model calls. The scan is confined to the project root.
+It **prefers the [impeccable](https://github.com/pbakaus/impeccable) CLI** when installed (its 62 rules), otherwise falls back to **26 built-in rules** — zero dependencies, no network, no model calls. The scan is confined to the project root.
 
 Built-in rules cover: purple/blue gradients, gradient text, coloured glows, radial washes, neon borders, emoji icons, uppercase wide-tracked labels, 800/900 weights, glassmorphism, `transition-all`, `hover:scale`, badge noise, arbitrary pixel spacing, hype words, exclamation marks, fake data, greeting headlines, pill overload, tiny text, default graphite.
 
@@ -145,7 +145,7 @@ After a DSH upgrade, run `npm test` first, then `unslop_status`.
 ## Tests
 
 ```powershell
-npm test        # no Harness needed: runs against a stub ctx (179 assertions)
+npm test        # no Harness needed: runs against a stub ctx (196 assertions)
 ```
 
 ## Security

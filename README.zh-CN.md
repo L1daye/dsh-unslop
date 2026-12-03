@@ -22,7 +22,7 @@ AI 生成的界面有固定的一批毛病：紫→蓝渐变、彩色发光、em
 | 能力 | 说明 |
 |---|---|
 | 审计 + 改造 | 找出每一处 slop 并标位置，按 pass 重做，保留产品功能与内容顺序 |
-| 从零新建 | 七步工序：简报 → 方向 → 种子色 → 基础设定 → 框架 → 屏幕清单 → 先做一屏 |
+| 职责边界 | unslop 改的是既有界面的设计，不从零新建界面。M3E 档保留一套七步构建顺序，只作别处重建时的对标参考 |
 | 量化前后对比 | `unslop_detect` baseline / compare，输出分数与 Δ |
 | 配色生成 | `unslop_theme` 从一个种子色生成整套色板 + 明暗 CSS |
 | 抓取线上页面 | `unslop_snapshot` 用 Playwright 存自包含 HTML + 截图（只有链接也能改） |
@@ -70,9 +70,9 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 
 **MD3E 参考（`unslop_read` 的名字）**
 
-`md3e-overview`（总览与"表达 vs slop"边界）、`md3e-color`（13 音阶 / 语义色 / 明暗映射）、`md3e-typography`（15 个字号档位 + 强调变体）、`md3e-shape`（圆角尺度 + 形变）、`md3e-motion`（弹性动效 + CSS 回退）、`md3e-components`（按钮/FAB/卡片/chip/导航/列表/对话框等）、`md3e-layout`（窗口尺寸类 / 网格 / 层级 / 深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）、`md3e-new`（从零新建的七步工序）。
+`md3e-overview`（总览与"表达 vs slop"边界）、`md3e-color`（13 音阶 / 语义色 / 明暗映射）、`md3e-typography`（15 个字号档位 + 强调变体）、`md3e-shape`（圆角尺度 + 形变）、`md3e-motion`（弹性动效 + CSS 回退）、`md3e-components`（按钮/FAB/卡片/chip/导航/列表/对话框等）、`md3e-layout`（窗口尺寸类 / 网格 / 层级 / 深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）、`md3e-new`（从零新建的七步工序，仅作参考）。
 
-**按章读取**：9 篇合计约 9.4k tokens，全读太贵。先看目录再只读需要的那一章（每章 70–260 tok）：
+**按章读取**：9 篇合计约 12.6k tokens，全读太贵。先看目录再只读需要的那一章（每章 50–270 tok，审计的 G 组例外，约 740）：
 
 ```
 unslop_read {"name":"md3e-typography","outline":true}          # 列出章节 + 每章 token 估算
@@ -125,7 +125,7 @@ unslop_detect {path:".", action:"baseline"}   # 改之前存基线
 unslop_detect {path:".", action:"compare"}    # 出 Δ 分（例如 +44）
 ```
 
-引擎**优先用 [impeccable](https://github.com/pbakaus/impeccable) 的 CLI**（若已安装，直接走它的 62 条规则），否则回退到**内置 ~22 条规则**——零依赖、不联网、不调模型。扫描路径限定在项目根内。
+引擎**优先用 [impeccable](https://github.com/pbakaus/impeccable) 的 CLI**（若已安装，直接走它的 62 条规则），否则回退到**内置 26 条规则**——零依赖、不联网、不调模型。扫描路径限定在项目根内。
 
 内置规则覆盖：紫/蓝渐变、渐变文字、彩色发光、色晕 blob、霓虹边框、emoji 图标、大写宽字距、超重字重、玻璃拟态、`transition-all`、`hover:scale`、徽章噪音、任意像素间距、营销大词、感叹号、假数据、问候标题、胶囊泛滥、过小字号、默认石墨灰等。
 
@@ -145,7 +145,7 @@ DSH 升级后先跑 `npm test`，再看 `unslop_status`。
 ## 测试
 
 ```powershell
-npm test        # 不装 Harness，用桩 ctx 跑全套（179 断言）
+npm test        # 不装 Harness，用桩 ctx 跑全套（196 断言）
 ```
 
 ## 安全
