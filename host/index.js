@@ -70,7 +70,7 @@ function writeSkillMode(mode) {
     `# Active design language: ${mode} (${DESIGN_LABEL[mode]})`,
     '',
     mode === 'md3e'
-      ? 'This session runs **Material 3 Expressive**. Before any design work, call `unslop_read {name:"md3e-overview"}`, then read the sections you will touch (`md3e-color`, `md3e-typography`, `md3e-shape`, `md3e-motion`, `md3e-components`, `md3e-layout`) and audit with `md3e-audit`. Every value must come from a token in those docs. The generic `signs.md` / `tokens.md` are **not** the target language here.'
+      ? 'This session runs **Material 3 Expressive**. Before any design work, call `unslop_read {name:"md3e-overview"}`, then read the sections you will touch (`md3e-color`, `md3e-typography`, `md3e-shape`, `md3e-motion`, `md3e-components`, `md3e-layout`) and audit with `md3e-audit`. Every value must come from a token in those docs. The generic `signs.md` / `tokens.md` are **not** the target language here. **Scope: unslop changes design, not the product** — building a new interface belongs to `dsh-m3e-mcp` (component catalogue) plus `m3e-studio` (brief). For colours, prefer the official `<m3e-theme>`; `unslop_theme` is an independent approximation and a same-named scheme can give a different result.'
       : mode === 'unslop'
         ? 'This session runs the **original unslop** method: audit with `signs.md`, get values from `tokens.md`, and apply the nine passes in the classic order.'
         : 'Design language is **off**: do not apply unslop or M3E guidance. The user has switched design assistance off for this session.',
@@ -421,7 +421,7 @@ function themeTool(settings) {
   return {
     name: 'unslop_theme',
     description:
-      'Generate a Material 3 / M3E colour theme from one seed colour, deterministically, using Google\'s official color algorithm. Returns the 5 key palettes (13 tones each: 0-100), every colour role, and a ready-to-use CSS block with light + dark. Use this instead of picking palette values by hand: HCT is not something to estimate. Seeds come from the product world (ledger green, bank blue, paper, ink), never from a mood adjective. Schemes: expressive (M3E default, hue detaches from the seed), fidelity (keeps the brand hue closest), content, tonal-spot, vibrant, neutral, monochrome, rainbow, fruit-salad. Actions: summary (default) | palette (all tones) | css (the stylesheet) | write (save to a file under the project root).',
+      'Generate a Material 3 / M3E colour theme from one seed colour, deterministically, using Google\'s official color algorithm. Returns the 5 key palettes (13 tones each: 0-100), every colour role, and a ready-to-use CSS block with light + dark. Use this instead of picking palette values by hand: HCT is not something to estimate. Seeds come from the product world (ledger green, bank blue, paper, ink), never from a mood adjective. Schemes: expressive (M3E default, hue detaches from the seed), fidelity (keeps the brand hue closest), content, tonal-spot, vibrant, neutral, monochrome, rainbow, fruit-salad. Actions: summary (default) | palette (all tones) | css (the stylesheet) | write (save to a file under the project root). SCOPE: for M3E work the authority is the official <m3e-theme> web component (@m3e/web) — this tool is an independent approximation, a same-named scheme can differ (measured: seed #b03a2a "expressive" gives #ffb4a7 here and #ffb0a3 there), and it emits 49 roles where the component exposes 53. Prefer the component when it is available.',
     parameters: {
       type: 'object',
       properties: {

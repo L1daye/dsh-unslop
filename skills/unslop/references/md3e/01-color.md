@@ -77,6 +77,8 @@ Two ways out when a brand colour is very saturated:
    sports drink, a night-run route marker), keep it — but then the accent must stay small and the
    surfaces must carry no additional tint of their own.
 
+> 工具与权威：`unslop_theme` 是独立近似，不是官方 `<m3e-theme>` 的实现。实测同一种子下 `expressive` 给出不同结果（`#ffb4a7` vs `#ffb0a3`），role 数也不同（49 vs 53）。**有官方组件时以组件为准**；本工具只在没有它时使用。
+
 Check the number before committing: `unslop_theme` reports the neutral chroma in its summary and warns
 when the seed is above 60.
 

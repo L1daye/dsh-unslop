@@ -89,7 +89,7 @@ Route by what you are doing:
 | build a button/card/nav/dialog | `md3e-components` → the matching section |
 | fix layout / breakpoints / elevation | `md3e-layout` → "window size classes", "elevation" |
 | verify the result | `md3e-audit` → the matching letter (A–F) |
-| build something from scratch | `md3e-new` (read whole, ~1.9k tok; or one chapter) |
+| build something from scratch | **不在 unslop 的职责内** — 用 `dsh-m3e-mcp`（组件编目）+ `m3e-studio`（brief）。本档 `md3e-new` 只在改造时用来对顺序 |
 
 Minimum viable read for a full M3E pass: `md3e-overview` (this page) + `md3e-audit` + the specific
 chapters for the passes you touch. That is roughly 1.5–2.5k tokens instead of 7.5k.

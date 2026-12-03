@@ -1,5 +1,11 @@
 # M3E — Building something new
 
+> **本档的边界：unslop 只改设计，不改产品。**
+> 这份文档保留下来，是给"改造时需要对标的顺序"，**不是** unslop 承接从零新建的依据。
+> 真要造一个新界面，用 `dsh-m3e-mcp`（六个组件查询工具，如 `mcp__m3e__get_component`）+ `m3e-studio`（把设计语言导成 brief）。
+> 在这里手写组件属性会**静默渲染成默认样式**——属性名写错不报错。
+> 判据留在本档（`md3e-audit`）；造的部分归 m3e。
+
 The nine passes start with an audit. On a new project there is nothing to audit, so the order is
 reversed: decide the direction and the tokens **before** the first line of markup, then build the shell,
 then the screens. This doc is the procedure for that.
