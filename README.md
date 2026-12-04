@@ -33,6 +33,14 @@ The plugin gives an agent two things:
 ## Install
 
 ```powershell
+npm install dsh-unslop
+```
+
+Then add `dsh-unslop` to `dsh.profile.bundles` in the profile's `package.json` and restart the Harness.
+
+From a checkout instead:
+
+```powershell
 pwsh -File .\install.ps1 -DryRun     # see which files would change
 pwsh -File .\install.ps1             # copy into the profile, register the bundle
 ```

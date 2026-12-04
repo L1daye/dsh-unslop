@@ -18,6 +18,10 @@
     "design",
     "mcp"
   ],
+  "repository": { "type": "git", "url": "git+https://github.com/L1daye/dsh-unslop.git" },
+  "homepage": "https://github.com/L1daye/dsh-unslop#readme",
+  "bugs": { "url": "https://github.com/L1daye/dsh-unslop/issues" },
+  "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
   "exports": {
     ".": "./host/index.js",
     "./client": "./client.js",

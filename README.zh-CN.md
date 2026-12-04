@@ -33,6 +33,14 @@ AI 生成的界面有固定的一批毛病：紫→蓝渐变、彩色发光、em
 ## 安装
 
 ```powershell
+npm install dsh-unslop
+```
+
+再把 `dsh-unslop` 加进 profile 的 `dsh.profile.bundles`，重启 Harness。
+
+从仓库检出安装：
+
+```powershell
 pwsh -File .\install.ps1 -DryRun     # 先看会改哪些文件
 pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 ```
