@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-21T11:49:08Z",
-  "updated_at": "2026-12-04T17:16:01Z",
+  "updated_at": "2026-12-04T17:40:40Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,15 +35,15 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "384c75426941960f44c0ce8ddc6fb29119dc26834bc301c861656e823925aca6",
-      "size": 18737,
-      "normalized_sha256": "384c75426941960f44c0ce8ddc6fb29119dc26834bc301c861656e823925aca6"
+      "sha256": "bbb9bfbf879a1600c1ca3a829f8c97049c9819a43023d33507b712e61c935344",
+      "size": 18929,
+      "normalized_sha256": "bbb9bfbf879a1600c1ca3a829f8c97049c9819a43023d33507b712e61c935344"
     },
     "README.zh-CN.md": {
       "role": "index",
-      "sha256": "b178974444612ec7e7b7fbad41286b6bec6f2bc8894ffeff09a1b4d3e1e124c5",
-      "size": 17692,
-      "normalized_sha256": "b178974444612ec7e7b7fbad41286b6bec6f2bc8894ffeff09a1b4d3e1e124c5"
+      "sha256": "e6de626187ed6e0e9239bdae29bc68cac9ed0e7a28eff6927e7577515a3b55d7",
+      "size": 17884,
+      "normalized_sha256": "e6de626187ed6e0e9239bdae29bc68cac9ed0e7a28eff6927e7577515a3b55d7"
     },
     "THIRD-PARTY-NOTICES.md": {
       "role": "index",

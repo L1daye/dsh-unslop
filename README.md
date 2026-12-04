@@ -4,6 +4,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[![npm](https://img.shields.io/npm/v/dsh-unslop?label=npm&color=orange)](https://www.npmjs.com/package/dsh-unslop) [![license](https://img.shields.io/npm/l/dsh-unslop?color=blue)](./LICENSE)
+
 Brings [heydamir/unslop](https://github.com/heydamir/unslop) into DeepSeek Harness, and adds Google's **Material 3 Expressive** alongside it. unslop is a skill that turns a "vibecoded, obviously AI" interface into a designed one: it audits the slop (purple gradients, glows, emoji labels, "New ✨" badges, arbitrary spacing), derives a direction from the product itself, then fixes it layer by layer in nine passes. This project packages it as a **standalone, host-agnostic MCP server** with a thin dsh plugin bridging it in.
 
 ## What it solves
