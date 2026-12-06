@@ -4,6 +4,7 @@
 .gitattributes[FV6T]: F:强制所有平台以 LF 检出，使 AOCI 基线字节在各平台保持一致 | R:- | A:- | S:缺 eol=lf 时 Windows 默认 CRLF 重写会让基线整树被判 stale
 .gitignore[FV5T]: F:仓库忽略规则，排除 node_modules、demo、unslop-story、日志与系统垃圾文件 | R:- | A:- | S:仅排除生成物与运行产物，不忽略源码与 aoci 正式认知资产
 AGENTS.md[SG6S]: F:面向宿主 Agent 的 AOCI 使用契约，规定建立、读取与维护索引的流程和停点 | R:- | A:- | S:该 aoci 区块由工具生成维护，不得手工改写语义；冲突时以 aoci_rules 与 Guide 为准
+CHANGELOG.md[SV7T]: F:变更日志：0.6.6 的行为变更说明与迁移步骤、新增/修复清单，以及 v0.6.0–v0.6.5 的发行摘要 | R:code:README.md,code:package.json | A:- | S:0.6.6 是行为变更而非补丁——档位改为按会话且默认 off，升级后每个会话要在 chip 里开一次；版本段必须与 tag 同名，发布前先确认 package.json 与 dsh.plugin.json 一致
 LICENSE[SZ3T]: F:本插件自有代码的 MIT 许可证全文 | R:- | A:- | S:-
 LICENSE-unslop-CC-BY-4.0.txt[SZ6M]: F:随包 vendored 的 unslop 技能内容所采用的 CC BY 4.0 完整法律文本 | R:code:THIRD-PARTY-NOTICES.md | A:- | S:再分发或改编 skills/unslop 内容须署名 Damir Sokolovsky 并链接回仓库，否则违反许可
 README.md[SZ6M]: F:插件英文总览（GitHub 首页）：解决什么问题、能做什么（含职责边界：只改既有界面、不从零新建）、安装（npm 首选，另见 install.ps1 与手工）、可选依赖、设计档位（按会话；白话判据、G 组上限读法、形状按职责计数、种子染色警告）、主题生成、量化检测、兼容性、测试、安全、许可；维护者细节折叠文末 | R:code:dsh.plugin.json,code:mcp/server.mjs | A:- | S:README.md 英文、README.zh-CN.md 中文，章节顺序一致；安装一节必须写明装进 profile 的 node_modules 且要先开 chip；档位节写明按会话与关闭态零工具；G 组是上限不是清单，形状按职责计数；数字跟实测走：227 断言、26 条内置规则、md3e 九篇 12.6k tokens；npm 装完仍须登记 dsh.profile.bundles
@@ -11,9 +12,9 @@ README.zh-CN.md[SZ6M]: F:插件中文总览，与 README.md 同构：解决什�
 THIRD-PARTY-NOTICES.md[SZ6T]: F:第三方声明：vendored 的 unslop 技能（CC BY 4.0，须署名）与 vendored 的 material-color-utilities（Apache-2.0）的版本、为何固定该版本、以及 0.2.7→0.3.0 的语义变化 | R:code:LICENSE-unslop-CC-BY-4.0.txt | A:- | S:色彩库固定 0.3.0 且未打补丁——0.4.0 的发布产物有 10 处缺扩展名的 ESM import，在 Node 下无法加载
 client.js[EU7S]: F:输入框设计档位 chip：关闭/原版/MD3E 三档，按会话读写，走带 Bearer 的 /unslop/api/mode 路由，切换后该会话的下一步重新解析工具集 | R:code:host/index.js | A:Chip,ChipInner | S:chip 注册在 conversation.input.left 槽；必须用槽位标准属性 sessionId 才能读写本会话档位，缺它就退化成只读的 off；MD3E 档用紫色标识；切换写 sessions.json，MODE.md 只是最近一次激活的记录
 cordis.patch.yml[FE7T]: F:插件 host 行 patch，插入 id=unslop-host 并列出 projectDir/callTimeoutMs/mcpArgs/trustedHosts 配置 | R:code:host/index.js | A:- | S:插入行 id 固定为 unslop-host，由 package.json 的 dsh.bundle.patch 引用
-dsh.plugin.json[FE7T]: F:插件清单，声明 id、version（0.7.0）、engines 及 contributes 的 tools（6 个）、mcp、skills，并在 description 里写明设计档位按会话 | R:code:package.json | A:- | S:version 必须与 package.json 一致，smoke 断言会核对 serverInfo 报出的版本
+dsh.plugin.json[FE7T]: F:插件清单，声明 id、version（0.6.6）、engines 及 contributes 的 tools（6 个）、mcp、skills，并在 description 里写明设计档位按会话 | R:code:package.json | A:- | S:version 必须与 package.json 一致，smoke 断言会核对 serverInfo 报出的版本
 install.ps1[OV6T]: F:Windows 安装脚本，复制包到 profile 的 node_modules、登记 dsh.profile.bundles，支持 DryRun 与 Uninstall | R:code:dsh.plugin.json | A:- | S:跳过 node_modules/.aoci/aoci 资产与 AGENTS.md；卸载时清理 skills/unslop 与 plugins-data/unslop
-package.json[FV7T]: F:npm 包元数据：type=module、exports host/client/mcp、dsh.bundle 与 dsh.client；version 0.7.0；files 含 tests、md3e 参考、session-state.js 与 vendor 色彩库 | R:code:dsh.plugin.json | A:- | S:publishConfig 固定发到 registry.npmjs.org 且 access public；本机 .npmrc 指向 npmmirror，删掉即静默发镜像。npmjs 对未授权发布回 404 而非 401，遇 404 先查 token。README.zh-CN.md 由 npm README* 规则自动打包；repository 为 L1daye/dsh-unslop
+package.json[FV7T]: F:npm 包元数据：type=module、exports host/client/mcp、dsh.bundle 与 dsh.client；version 0.6.6；files 含 tests、md3e 参考、session-state.js、CHANGELOG 与 vendor 色彩库 | R:code:dsh.plugin.json | A:- | S:publishConfig 固定发到 registry.npmjs.org 且 access public；本机 .npmrc 指向 npmmirror，删掉即静默发镜像。npmjs 对未授权发布回 404 而非 401，遇 404 先查 token。README.zh-CN.md 由 npm README* 规则自动打包；repository 为 L1daye/dsh-unslop
 
 ===/<repository>/host/===
 http-util.js[IN6S]: F:管理路由的 HTTP 外壳，含每进程随机 Bearer、loopback Host/Origin 加源地址围栏与共享辅助函数 | R:code:host/index.js | A:- | S:非 loopback 的 Host/Origin/remoteAddress 一律拒绝；token 用 timingSafeEqual 比较
