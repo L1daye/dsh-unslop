@@ -161,7 +161,7 @@ DSH 升级后先跑 `npm test`，再看 `unslop_status`。
 ## 测试
 
 ```powershell
-npm test        # 不装 Harness，用桩 ctx 跑全套（227 断言）
+npm test        # 不装 Harness，用桩 ctx 跑全套（230 断言）
 ```
 
 ## 安全

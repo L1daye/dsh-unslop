@@ -43,6 +43,13 @@ const ctx = {
   effect(fn, _label) { const cleanup = fn(); effects.push(cleanup) },
 }
 
+// Seed the exact 0.6.5 coupling fingerprint before apply(): bridge.json without `updatedBy`, off, and a
+// legacy design.json whose tier is off. The boot migration must repair this once.
+const installRoot = path.join(tmpHome, 'plugins-data', 'unslop')
+fs.mkdirSync(installRoot, { recursive: true })
+fs.writeFileSync(path.join(installRoot, 'bridge.json'), `${JSON.stringify({ enabled: false, allow: [], updatedAt: '2026-12-04T22:09:18.344Z' }, null, 2)}\n`)
+fs.writeFileSync(path.join(installRoot, 'design.json'), `${JSON.stringify({ mode: 'off', updatedAt: '2026-12-04T22:09:18.343Z' }, null, 2)}\n`)
+
 apply(ctx, { installSkillOnBoot: true })
 
 // Wait for the async MCP client start inside the effect to settle.
@@ -75,6 +82,12 @@ ok('skill tells the model that absent tools mean the session is off', (() => {
 ok('MODE.md calls itself a hint, not authority', (() => {
   try { return /hint, not authority/.test(fs.readFileSync(path.join(tmpHome, 'skills', 'unslop', 'MODE.md'), 'utf8')) } catch { return false }
 })())
+
+// ---- 0.6.7 migration: the 0.6.5 tier → surface coupling ---------------------------------
+const bridgeFile = path.join(installRoot, 'bridge.json')
+const bridgeAfterBoot = JSON.parse(fs.readFileSync(bridgeFile, 'utf8'))
+ok('boot migrates the legacy surface coupling', bridgeAfterBoot.enabled === true && bridgeAfterBoot.updatedBy === 'migration-0.6.7', JSON.stringify(bridgeAfterBoot))
+ok('migration leaves every tool allowed', Array.isArray(bridgeAfterBoot.allow) && bridgeAfterBoot.allow.length === 0, JSON.stringify(bridgeAfterBoot.allow))
 
 // ---- per-session admission ---------------------------------------------------------------
 ok('fresh session admits no unslop tool', ['unslop_status', 'mcp__unslop__unslop_read'].every((n) => admits(n, 'sess-a') === false))
@@ -129,6 +142,7 @@ try {
   const surf = registered.get('unslop_surface')
   const core = await surf.execute({ surface: 'core' }, agentOf('sess-a'))
   ok('surface core -> 2/4 admitted', core.mcp.admitted === 2 && core.mcp.total === 4, JSON.stringify(core.mcp))
+  ok('surface writes are stamped so the migration never re-runs', JSON.parse(fs.readFileSync(bridgeFile, 'utf8')).updatedBy === 'surface')
   ok('core keeps unslop_read', admits('mcp__unslop__unslop_read', 'sess-a') === true)
   ok('core drops unslop_snapshot', admits('mcp__unslop__unslop_snapshot', 'sess-a') === false)
   const all = await surf.execute({ surface: 'all' }, agentOf('sess-a'))

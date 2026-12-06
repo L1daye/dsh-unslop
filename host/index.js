@@ -44,8 +44,10 @@ const BRIDGE_FILE = path.join(INSTALL_ROOT, 'bridge.json')
 const TOKEN_FILE = path.join(INSTALL_ROOT, 'http.token')
 const BASELINE_FILE = path.join(INSTALL_ROOT, 'detect-baseline.json')
 // Per-session tiers live here. design.json from 0.6.x is deliberately ignored: it encoded a global
-// tier, and honouring it would re-enable unslop in every conversation at once.
+// tier, and honouring it would re-enable unslop in every conversation at once. It is still read by the
+// 0.6.7 migration below, which needs its fingerprint to recognise the old coupling.
 const SESSIONS_FILE = path.join(INSTALL_ROOT, 'sessions.json')
+const LEGACY_DESIGN_FILE = path.join(INSTALL_ROOT, 'design.json')
 const sessions = createSessionStore(SESSIONS_FILE)
 
 // Design language tiers, per session. `off` means the session sees no unslop tool at all; `unslop`
@@ -267,8 +269,31 @@ function readSurface() {
 function writeSurface(patch) {
   const next = { enabled: patch.enabled !== false, allow: Array.isArray(patch.allow) ? patch.allow : [] }
   fs.mkdirSync(INSTALL_ROOT, { recursive: true })
-  fs.writeFileSync(BRIDGE_FILE, `${JSON.stringify({ ...next, updatedAt: new Date().toISOString() }, null, 2)}\n`)
+  fs.writeFileSync(BRIDGE_FILE, `${JSON.stringify({ ...next, updatedAt: new Date().toISOString(), updatedBy: 'surface' }, null, 2)}\n`)
   return readSurface()
+}
+
+// 0.6.5 coupled the design tier to the global tool surface: switching the tier to off wrote
+// {enabled:false} into bridge.json. 0.6.6 removed the coupling but could not un-write that file, so an
+// upgraded profile opens a tier and still sees 0/4. Migrate once on boot, and only on the coupling's
+// exact fingerprint: no `updatedBy` (0.6.5 never wrote one), enabled:false, and a legacy design.json
+// whose tier is off. A surface the user switched off on purpose either carries `updatedBy` (0.6.7+)
+// or a design.json tier that is not off, so it is left alone.
+function migrateLegacySurface() {
+  const bridge = readJsonFile(BRIDGE_FILE)
+  if (!bridge || bridge.updatedBy) return null
+  if (bridge.enabled !== false) return null
+  const legacy = readJsonFile(LEGACY_DESIGN_FILE)
+  if (!legacy || legacy.mode !== 'off') return null
+  const next = {
+    enabled: true,
+    allow: Array.isArray(bridge.allow) ? bridge.allow : [],
+    updatedAt: new Date().toISOString(),
+    updatedBy: 'migration-0.6.7',
+  }
+  fs.mkdirSync(INSTALL_ROOT, { recursive: true })
+  fs.writeFileSync(BRIDGE_FILE, `${JSON.stringify(next, null, 2)}\n`)
+  return next
 }
 
 function compileAllow(allow) {
@@ -713,6 +738,13 @@ export function apply(ctx, config) {
     installSkillOnBoot: raw.installSkillOnBoot !== false,
     callTimeoutMs: Number.isFinite(raw.callTimeoutMs) ? Math.max(1000, Math.trunc(raw.callTimeoutMs)) : 600_000,
     mcpArgs: Array.isArray(raw.mcpArgs) && raw.mcpArgs.length ? raw.mcpArgs.map(String) : undefined,
+  }
+
+  // One-shot repair for profiles upgraded from 0.6.5; see migrateLegacySurface.
+  const migrated = migrateLegacySurface()
+  if (migrated) {
+    const scope = migrated.allow.length ? migrated.allow.join(', ') : 'every tool'
+    console.error(`[dsh-unslop] bridge.json was still off from the 0.6.5 tier coupling; re-enabled the surface (${scope})`)
   }
 
   if (settings.installSkillOnBoot) {

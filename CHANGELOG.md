@@ -3,6 +3,21 @@
 All notable changes to this project. Versions follow semver; the plugin ships as an npm bundle and as
 a GitHub release, and both carry the same tag.
 
+## [0.6.7] — 2026-12-07
+
+### Fixed
+
+- **A profile upgraded from 0.6.5 could open a design tier and still see `0/4`.** 0.6.5 coupled the
+  tier to the global tool surface, so switching the tier to off wrote `enabled: false` into
+  `bridge.json`; 0.6.6 removed the coupling but cannot un-write that file, and every upgraded profile
+  therefore opened a tier with the surface still off.
+- `apply()` now migrates that file **once at boot**, keyed on the coupling's exact fingerprint: no
+  `updatedBy` field (0.6.5 never wrote one), `enabled: false`, and a legacy `design.json` whose tier is
+  `off`. A surface switched off on purpose either carries `updatedBy` or a `design.json` tier that is
+  not `off`, so it is left alone. Every 0.6.7 surface write is stamped `updatedBy: "surface"`, which
+  makes a second migration impossible.
+- Tests: 3 new assertions (230 total) cover the migration, the allow list it preserves, and the stamp.
+
 ## [0.6.6] — 2026-12-06
 
 ### Changed — **behavioural, read before upgrading**
@@ -50,6 +65,7 @@ still filter `admitted` globally, and the installed skill carries the STEP 0 gua
 
 | Tag | Date | Summary |
 |---|---|---|
+| v0.6.6 | 2026-12-06 | Make the design tier per session |
 | v0.6.5 | 2026-12-03 | Keep unslop on the remediation side of the line |
 | v0.6.4 | 2026-12-01 | Make the expressiveness checks a ceiling, not a checklist |
 | v0.6.3 | 2026-11-30 | Stop hardcoding the reported version |

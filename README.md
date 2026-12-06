@@ -161,7 +161,7 @@ After a DSH upgrade, run `npm test` first, then `unslop_status`.
 ## Tests
 
 ```powershell
-npm test        # no Harness needed: runs against a stub ctx (227 assertions)
+npm test        # no Harness needed: runs against a stub ctx (230 assertions)
 ```
 
 ## Security
