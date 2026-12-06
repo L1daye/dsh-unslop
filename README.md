@@ -30,15 +30,18 @@ The plugin gives an agent two things:
 | Capture a live page | `unslop_snapshot` saves a self-contained HTML copy plus a screenshot, so a bare URL is enough |
 | Render-level check | `render:true` measures overflow, contrast, font size and tap targets |
 | Story video | `unslop_story` renders a 10-second "interface unslopping itself" video with ffmpeg |
-| Three tiers | Off / original unslop / MD3E, switched from the composer chip, applied immediately |
+| Three tiers | Off / original unslop / MD3E, **per session**: switched from the composer chip, applied immediately |
 
 ## Install
 
+The bundle row is resolved from the **profile's** `node_modules`, so install into the profile (or let the plugin manager do it) — a copy sitting in some unrelated project never loads:
+
 ```powershell
+cd $env:USERPROFILE\.dsh\profiles\<profile>
 npm install dsh-unslop
 ```
 
-Then add `dsh-unslop` to `dsh.profile.bundles` in the profile's `package.json` and restart the Harness.
+Then add `dsh-unslop` to `dsh.profile.bundles` in that profile's `package.json` and restart the Harness.
 
 From a checkout instead:
 
@@ -53,7 +56,9 @@ Or by hand:
 2. Add `dsh-unslop` to `dsh.profile.bundles` in that profile's `package.json`;
 3. Restart the Harness.
 
-Then just ask:
+No separate runtime: it runs on the Node the Harness already uses (verified on Node 24).
+
+Then **turn the tier on** — click the chip left of the composer and pick 原版 unslop or MD3E. A session starts with every unslop tool gated off, so nothing appears until you do that in that conversation. Then ask:
 
 ```
 unslop this page for me
@@ -64,17 +69,17 @@ unslop this page for me
 - `unslop_snapshot` needs Playwright + Chromium; `unslop_story` needs ffmpeg.
 - The core audit workflow **works without either**. `unslop_status` reports what is missing, and `unslop_deps {install:true}` runs `npm install -D playwright` and `npx playwright install chromium`.
 
-## Design tiers: Off / unslop / MD3E
+## Design tiers: Off / unslop / MD3E — per session
 
-A chip to the left of the composer (`● unslop MD3E 4/4 ▾`) switches the **design language**. You can also call `unslop_mode {mode:"md3e"}` directly.
+A chip to the left of the composer (`● unslop MD3E 4/4 ▾`) switches the **design language of the conversation you are in**. Inside a session you can also call `unslop_mode {mode:"md3e"}` directly.
 
 | Tier | Behaviour |
 |---|---|
-| **Off** | No design guidance, and the unslop tools are taken off the surface |
-| **Original unslop** (default) | The original method: audit → direction → nine passes |
+| **Off** (default) | No design guidance, and this session sees no unslop tool at all |
+| **Original unslop** | The original method: audit → direction → nine passes |
 | **MD3E** | **Material 3 Expressive**: all nine md3e references |
 
-Switching takes effect **immediately, no restart** — it writes `design.json` and the skill's `MODE.md`, then re-registers the tool surface.
+**The tier belongs to one session.** A session that never switched unslop on resolves to an empty tool set: neither `mcp__unslop__*` nor the six host tools enter its schema, and a call fails as an unknown tool. Nothing leaks into another conversation's tool list or context. Because every tool is gated, a session that is off has nothing left to call — the chip is the way in. Switching takes effect **immediately, no restart**: the tier is written to `<DSH_HOME>/plugins-data/unslop/sessions.json`, the skill's `MODE.md` records the most recent activation, and the tool set is re-resolved on the next step.
 
 > The `4/4` on the chip is the **tool** count (list references / read / snapshot / video). The MD3E material does not occupy tool slots — it is markdown on disk, loaded on demand by `unslop_read`. Four tools, unbounded content.
 
@@ -82,7 +87,7 @@ Switching takes effect **immediately, no restart** — it writes `design.json` a
 
 `md3e-overview` (the token-system idea and the expressive-vs-slop line), `md3e-color` (13 tones, roles, light/dark mapping), `md3e-typography` (15 roles plus emphasized variants), `md3e-shape` (radius scale and morphing), `md3e-motion` (spring tokens and CSS fallbacks), `md3e-components` (buttons, FAB, cards, chips, navigation, lists, dialogs), `md3e-layout` (window size classes, grid, elevation, dark theme), `md3e-audit` (the pass/fail checklist), `md3e-new` (the build order, kept as a reference).
 
-**Chapter-level reading.** The nine documents total roughly 12.6k tokens, which is too much to read whole. List the outline, then read only the chapter you need (50–270 tokens each; the audit's G section is the outlier at ~740):
+**Chapter-level reading.** The nine documents total roughly 12.6k tokens, which is too much to read whole. List the outline, then read only the chapter you need — most chapters land between 70 and 370 tokens; the two big outliers are `08-new-work`'s at ~950 and the audit's G section at ~750:
 
 ```
 unslop_read {"name":"md3e-typography","outline":true}          # chapters and their cost
@@ -101,7 +106,7 @@ unslop_read {"name":"md3e-typography","section":"15 roles"}    # just that chapt
 | Banned tells | Hue-to-hue gradients, coloured glows, ALL CAPS labels, emoji as icons, full-radius cards |
 | Expressiveness (section G) | At least one accent doing a named job, spring motion on state change, every non-rectangular shape naming what it replaced, accent area kept tiny — a **compliant M3 page is not M3E**, but G is a ceiling, not a checklist: one accent and no stagger are complete answers |
 
-Measured discrimination: **a page actually built on M3E scores 100; one that merely looks bold (gradients, glows, 900 weights, a screenful of pills, no system behind it) scores 4.**
+Measured discrimination, on the fixtures the test suite ships: **a page actually built on M3E scores 100; one that merely looks bold (gradients, glows, 900 weights, a screenful of pills, no system behind it) scores 24.**
 
 ## Theme generation `unslop_theme`
 
@@ -149,13 +154,14 @@ Targets the DSH **0.2.2 series** (`engines.dsh: >=0.2.2-rc.1`):
 |---|---|---|
 | `0.2.2-rc.1` | Windows | ✅ Tested on this machine (host + MCP + skill + chip) |
 | `0.2.2-rc.3` | Windows | ✅ End-to-end (host + MCP + skill + chip) |
+| `0.2.2-rc.5` | Windows | ✅ Current: host + MCP + skill + chip, per-session tiers |
 
 After a DSH upgrade, run `npm test` first, then `unslop_status`.
 
 ## Tests
 
 ```powershell
-npm test        # no Harness needed: runs against a stub ctx (196 assertions)
+npm test        # no Harness needed: runs against a stub ctx (227 assertions)
 ```
 
 ## Security
@@ -182,14 +188,15 @@ dsh-unslop/
 ├─ dsh.plugin.json        plugin manifest (contributes.tools / mcp / skills)
 ├─ package.json           exports host/client/mcp; bundle → cordis.patch.yml
 ├─ cordis.patch.yml       inserts one host row (id: unslop-host)
-├─ client.js              composer design-tier chip (Off / unslop / MD3E)
+├─ client.js              composer design-tier chip (Off / unslop / MD3E, per session)
 ├─ host/
 │  ├─ index.js            apply(ctx,config): MCP client, tool surface, tiers, /unslop/api routes
 │  ├─ mcp-client.js       zero-dependency stdio MCP client
-│  └─ http-util.js        Bearer + loopback fence
+│  ├─ http-util.js        Bearer + loopback fence
+│  └─ session-state.js    per-session tier store (sessions.json, off by default)
 ├─ mcp/
 │  ├─ server.mjs          ★ standalone MCP server (any MCP host can connect)
-│  ├─ detect.mjs          offline deterministic slop detector (~25 rules + saturating score)
+│  ├─ detect.mjs          offline deterministic slop detector (26 rules + saturating score)
 │  ├─ theme.mjs           seed colour → M3/M3E palette (pure module, portable)
 │  └─ render-check.mjs    Playwright render-level QA
 ├─ vendor/                vendored Google colour algorithms (Apache-2.0)
@@ -236,7 +243,7 @@ The plugin relies on DSH internals: `ctx.tools.register`, `ctx.inject(['webServe
 
 **`scripts/story-path.mjs` — the only path funnel**
 
-27 lines, and **none of it is simplifiable**:
+26 lines, and **none of it is simplifiable**:
 
 - After `normalize(join(root, path))`, **both root and target must be `realpathSync`'d** before the `relative` check.
 - A bare `startsWith(root)` has two holes: `/a/site-private` passes a `/a/site` prefix test, and a symlink inside root can point outside.

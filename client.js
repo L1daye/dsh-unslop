@@ -18,6 +18,12 @@ window.__ModuleLoader__.load({
     const TOKEN_ROUTE = '/unslop/api/token'
     const MODE_ROUTE = '/unslop/api/mode'
 
+    // The tier belongs to one session, so every call names it. The slot hands the chip a `sessionId`
+    // standard prop; without one there is nothing to read or switch.
+    const withSession = (pathname, sessionId) => (
+      sessionId ? `${pathname}?sessionId=${encodeURIComponent(String(sessionId))}` : pathname
+    )
+
     let tokenPromise = null
     function fetchToken() {
       if (!tokenPromise) {
@@ -58,34 +64,37 @@ window.__ModuleLoader__.load({
       md3e: 'MD3E：Material 3 Expressive（色板角色 / 15 个字体角色 / 形状尺度 / 弹簧动效 / 组件 / 布局）',
     }
 
-    function Chip() {
-      try { return ChipInner() } catch (error) {
+    function Chip(props) {
+      try { return ChipInner(props || {}) } catch (error) {
         return h('span', { style: { fontSize: '11px', color: '#e06060' } }, 'unslop: ' + String(error && error.message ? error.message : error))
       }
     }
 
-    function ChipInner() {
+    function ChipInner({ sessionId }) {
       const [state, setState] = React.useState(null)
       const [open, setOpen] = React.useState(false)
       const load = React.useCallback(() => {
-        getJson(MODE_ROUTE).then(setState).catch(() => setState({ mode: 'unknown' }))
-      }, [])
+        getJson(withSession(MODE_ROUTE, sessionId)).then(setState).catch(() => setState({ mode: 'unknown' }))
+      }, [sessionId])
       React.useEffect(() => {
         load()
         const timer = setInterval(load, 20_000)
         return () => clearInterval(timer)
       }, [load])
-      const mode = state && state.mode ? state.mode : 'unslop'
+      const mode = state && state.mode ? state.mode : 'off'
       const tools = state && (state.mcpTools || state.mcp) ? (state.mcpTools || state.mcp) : null
       const pick = (tier) => {
         setOpen(false)
-        postJson(MODE_ROUTE, { mode: tier }).then(setState).catch(() => {})
+        postJson(MODE_ROUTE, { mode: tier, sessionId }).then(setState).catch(() => {
+          // A switch without a session cannot persist; show the truth instead of pretending.
+          load()
+        })
       }
       return h('div', { className: 'dsh-us-chip-wrap' },
         h('button', {
           type: 'button',
           className: `dsh-us-chip${mode === 'off' ? ' is-off' : mode === 'md3e' ? ' is-md3e' : ' is-on'}${open ? ' is-open' : ''}`,
-          title: TITLES[mode] || 'unslop 设计档位',
+          title: TITLES[mode] || 'unslop 设计档位（按会话）',
           onClick: () => setOpen((value) => !value),
         },
         h('span', { className: 'dsh-us-dot', 'aria-hidden': 'true' }),

@@ -1,6 +1,6 @@
 {
   "name": "dsh-unslop",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "type": "module",
   "description": "unslop for DeepSeek Harness: a standalone MCP server that turns vibecoded, AI-looking UI into a designed interface, bridged into dsh as mcp__unslop__* tools plus a workflow skill. Vendored under CC BY 4.0.",
   "license": "MIT",
@@ -33,6 +33,7 @@
     "host/index.js",
     "host/mcp-client.js",
     "host/http-util.js",
+    "host/session-state.js",
     "client.js",
     "mcp/server.mjs",
     "mcp/detect.mjs",
@@ -55,6 +56,7 @@
     "install.ps1",
     "docs/banner-*.png",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "LICENSE-unslop-CC-BY-4.0.txt",
     "THIRD-PARTY-NOTICES.md"

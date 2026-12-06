@@ -212,13 +212,17 @@ async function hostSuite() {
   try { await tools.get('unslop_surface').execute({ surface: 'bogus' }, { agent: null }) } catch { threw = true }
   ok('unslop_surface invalid tier throws', threw)
 
-  // surface glob allow list: unslop_* should keep all 4
+  // surface glob allow list: unslop_* should keep all 4 — for a session that enabled the tier
+  const advAgent = { agent: { id: 'adv-session', session: null } }
+  const modeTool = tools.get('unslop_mode')
+  ok('fresh session starts off', (await modeTool.execute({}, advAgent)).mode === 'off')
+  await modeTool.execute({ mode: 'unslop' }, advAgent)
   const surf = tools.get('unslop_surface')
-  const g = await surf.execute({ allow: ['unslop_*'] }, { agent: null })
+  const g = await surf.execute({ allow: ['unslop_*'] }, advAgent)
   ok('allow ["unslop_*"] keeps 4 mcp tools', g.mcp.visible === 4, JSON.stringify(g.mcp))
-  const off = await surf.execute({ enabled: false }, { agent: null })
+  const off = await surf.execute({ enabled: false }, advAgent)
   ok('enabled:false hides all mcp tools', off.mcp.visible === 0)
-  const back = await surf.execute({ surface: 'all' }, { agent: null })
+  const back = await surf.execute({ surface: 'all' }, advAgent)
   ok('surface all restores 4', back.mcp.visible === 4)
 
   // deps probe (no install) does not throw
@@ -227,8 +231,8 @@ async function hostSuite() {
 
   // ===================== C. routes =====================
   console.log('\n== C. HTTP routes / auth ==')
-  const call = (handler, { method = 'GET', headers = {}, body, socket } = {}) => new Promise((resolve) => {
-    const req = new EventEmitter(); req.method = method; req.headers = headers; if (socket) req.socket = socket
+  const call = (handler, { method = 'GET', headers = {}, body, socket, url = '/' } = {}) => new Promise((resolve) => {
+    const req = new EventEmitter(); req.method = method; req.headers = headers; req.url = url; if (socket) req.socket = socket
     const res = { _s: 200, _b: '', writeHead(s) { this._s = s }, end(chunk) { this._b += chunk || ''; let j = null; try { j = JSON.parse(this._b) } catch {} resolve({ status: this._s, json: j }) } }
     handler(req, res)
     if (body !== undefined) { req.emit('data', typeof body === 'string' ? body : JSON.stringify(body)); req.emit('end') } else req.emit('end')
@@ -252,6 +256,18 @@ async function hostSuite() {
   ok('surface: non-loopback peer -> 403', (await call(routes.get('/unslop/api/surface'), { headers: auth, socket: { remoteAddress: '10.1.2.3' } })).status === 403)
   ok('surface: loopback peer -> 200', (await call(routes.get('/unslop/api/surface'), { headers: auth, socket: { remoteAddress: '127.0.0.1' } })).status === 200)
   ok('surface POST "__proto__" -> 400', (await call(routes.get('/unslop/api/surface'), { method: 'POST', headers: auth, body: { surface: '__proto__' } })).status === 400)
+
+  // the tier must not leak across sessions through the route either
+  const routeUrl = (sid) => `/unslop/api/mode?sessionId=${encodeURIComponent(sid)}`
+  const enableA = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'md3e', sessionId: 'adv-a' } })
+  ok('route: session A enabled', enableA.json.mode === 'md3e', JSON.stringify(enableA.json))
+  const readA = await call(routes.get('/unslop/api/mode'), { headers: auth, url: routeUrl('adv-a') })
+  const readB = await call(routes.get('/unslop/api/mode'), { headers: auth, url: routeUrl('adv-b') })
+  ok('route: A reads back md3e', readA.json.mode === 'md3e', JSON.stringify(readA.json))
+  ok('route: B is still off', readB.json.mode === 'off' && readB.json.mcp.visible === 0, JSON.stringify(readB.json))
+  const offA = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'off', sessionId: 'adv-a' } })
+  ok('route: A can switch itself off', offA.json.mode === 'off' && offA.json.mcp.visible === 0)
+  ok('route: B unaffected by A going off', (await call(routes.get('/unslop/api/mode'), { headers: auth, url: routeUrl('adv-b') })).json.mode === 'off')
 
   try { fs.rmSync(tmpHome, { recursive: true, force: true }) } catch {}
 }

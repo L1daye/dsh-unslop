@@ -30,15 +30,18 @@ AI 生成的界面有固定的一批毛病：紫→蓝渐变、彩色发光、em
 | 抓取线上页面 | `unslop_snapshot` 用 Playwright 存自包含 HTML + 截图（只有链接也能改） |
 | 渲染级验收 | `render:true` 实测溢出/对比度/字号/触控目标 |
 | 故事视频 | `unslop_story` 用 ffmpeg 生成"界面自己变好看"的 10 秒视频 |
-| 三种档位 | 关闭 / 原版 unslop / MD3E，输入框 chip 一键切，立即生效 |
+| 三种档位 | 关闭 / 原版 unslop / MD3E，按会话生效：chip 一键切，只影响当前会话 |
 
 ## 安装
 
+bundle 行是从 **profile 的** `node_modules` 解析的，所以要装进 profile（或直接用插件管理器）——装到别的项目目录里永远不会被加载：
+
 ```powershell
+cd $env:USERPROFILE\.dsh\profiles\<profile>
 npm install dsh-unslop
 ```
 
-再把 `dsh-unslop` 加进 profile 的 `dsh.profile.bundles`，重启 Harness。
+再把 `dsh-unslop` 加进该 profile 的 `dsh.profile.bundles`，重启 Harness。
 
 从仓库检出安装：
 
@@ -53,7 +56,9 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 2. 在 profile 的 `package.json` 里把 `dsh-unslop` 加进 `dsh.profile.bundles`；
 3. 重启 Harness。
 
-装完对 agent 说一句就行：
+不需要单独装运行时：它跑在 Harness 自带的 Node 上（本机 Node 24 实测）。
+
+然后**先开档位**——点输入框左侧的 chip，选「原版」或「MD3E」。新会话默认所有 unslop 工具都被门禁挡着，不在那个会话里切一次就什么都看不到。然后再对 agent 说：
 
 ```
 帮我把这个页面 unslop 一下
@@ -64,17 +69,17 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 - `unslop_snapshot` 需要 Playwright + Chromium；`unslop_story` 需要 ffmpeg。
 - 两者**不装也能用**核心审计流程；缺时 `unslop_status` 会标出来，`unslop_deps {install:true}` 会跑 `npm install -D playwright` + `npx playwright install chromium`。
 
-## 设计档位：关闭 / 原版 unslop / MD3E
+## 设计档位：关闭 / 原版 unslop / MD3E（按会话）
 
-输入框左侧有一个 chip（`● unslop MD3E 4/4 ▾`），点开切换**设计语言**。也可以直接调 `unslop_mode {mode:"md3e"}`。
+输入框左侧有一个 chip（`● unslop MD3E 4/4 ▾`），点开切换**当前这个会话**的设计语言。会话内也可以直接调 `unslop_mode {mode:"md3e"}`。
 
 | 档位 | 行为 |
 |---|---|
-| **关闭** | 不套用任何设计语言，同时下线 unslop 工具 |
-| **原版 unslop**（默认） | 原始 unslop 方法：审计 → 定方向 → 九个 pass |
+| **关闭**（默认） | 不套用任何设计语言，且本会话根本看不到 unslop 工具 |
+| **原版 unslop** | 原始 unslop 方法：审计 → 定方向 → 九个 pass |
 | **MD3E** | **Material 3 Expressive**：完整的 9 篇 md3e 参考 |
 
-切换**立即生效、无需重启**（写入 `design.json` 与 skill 的 `MODE.md`，然后重注册工具面）。
+**档位属于单个会话。** 没开启过的会话解析出来是空工具集：`mcp__unslop__*` 与六个 host 工具都不进它的 schema，调用会按未知工具失败，也不会污染别的会话的工具列表和上下文。因为每个工具都带会话门禁，关闭态的会话里没有任何 unslop 工具可调——入口只有 chip。切换**立即生效、无需重启**：档位写进 `<DSH_HOME>/plugins-data/unslop/sessions.json`，skill 的 `MODE.md` 只记录最近一次激活，工具集在下一步重新解析。
 
 > chip 上的 `4/4` 是**工具**数量（查参考 / 读文档 / 截图 / 视频）。MD3E 的细则不占工具位——它们是磁盘上的 markdown，由 `unslop_read` 按需加载，所以工具只有 4 个，内容可以无限扩。
 
@@ -82,7 +87,7 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 
 `md3e-overview`（总览与"表达 vs slop"边界）、`md3e-color`（13 音阶 / 语义色 / 明暗映射）、`md3e-typography`（15 个字号档位 + 强调变体）、`md3e-shape`（圆角尺度 + 形变）、`md3e-motion`（弹性动效 + CSS 回退）、`md3e-components`（按钮/FAB/卡片/chip/导航/列表/对话框等）、`md3e-layout`（窗口尺寸类 / 网格 / 层级 / 深色）、`md3e-audit`（逐 pass 检查表 + 表达-vs-slop 三问）、`md3e-new`（从零新建的七步工序，仅作参考）。
 
-**按章读取**：9 篇合计约 12.6k tokens，全读太贵。先看目录再只读需要的那一章（每章 50–270 tok，审计的 G 组例外，约 740）：
+**按章读取**：9 篇合计约 12.6k tokens，全读太贵。先看目录再只读需要的那一章（多数章节 70–370 tok；最大的两处是 `08-new-work` 的约 950 与审计 G 组的约 750）：
 
 ```
 unslop_read {"name":"md3e-typography","outline":true}          # 列出章节 + 每章 token 估算
@@ -101,7 +106,7 @@ unslop_read {"name":"md3e-typography","section":"15 roles"}    # 只读这一章
 | 禁用项 | 跨色相渐变、彩色发光、全大写标签、emoji 当图标、卡片误用全圆 |
 | 表达力（G 组） | 一个强调色承担点得出的职责、动效发生在状态变化、每个非矩形轮廓都答得出它替掉了什么、强调色面积要小——**合规的 M3 不等于 M3E**；但 G 组是上限不是清单：只用一族强调、不做错峰，都是完整答案 |
 
-实测鉴别力：**真按 M3E 做的页面 100 分；只是"看起来大胆"（渐变+发光+900 字重+满屏胶囊，但没有体系）4 分。**
+实测鉴别力（用的是测试套件里那对 fixture）：**真按 M3E 做的页面 100 分；只是"看起来大胆"（渐变+发光+900 字重+满屏胶囊，但没有体系）24 分。**
 
 ## 主题生成 `unslop_theme`
 
@@ -149,13 +154,14 @@ unslop_detect {path:".", action:"compare"}    # 出 Δ 分（例如 +44）
 |---|---|---|
 | `0.2.2-rc.1` | Windows | ✅ 本机实测（Host + MCP + skill + chip） |
 | `0.2.2-rc.3` | Windows | ✅ 端到端验证（Host + MCP + skill + chip） |
+| `0.2.2-rc.5` | Windows | ✅ 当前版本：Host + MCP + skill + chip，按会话档位 |
 
 DSH 升级后先跑 `npm test`，再看 `unslop_status`。
 
 ## 测试
 
 ```powershell
-npm test        # 不装 Harness，用桩 ctx 跑全套（196 断言）
+npm test        # 不装 Harness，用桩 ctx 跑全套（227 断言）
 ```
 
 ## 安全
@@ -182,14 +188,15 @@ dsh-unslop/
 ├─ dsh.plugin.json        插件清单（contributes.tools / mcp / skills）
 ├─ package.json           exports host/client/mcp；bundle→cordis.patch.yml
 ├─ cordis.patch.yml        插入一行 host 半（id: unslop-host）
-├─ client.js              输入框设计档位 chip（关闭 / 原版 / MD3E）
+├─ client.js              输入框设计档位 chip（关闭 / 原版 / MD3E，按会话）
 ├─ host/
 │  ├─ index.js            apply(ctx,config)：MCP client、工具面、设计档位、/unslop/api 路由
 │  ├─ mcp-client.js       零依赖 stdio MCP 客户端
-│  └─ http-util.js        Bearer + loopback 围栏
+│  ├─ http-util.js        Bearer + loopback 围栏
+│  └─ session-state.js    按会话的档位存储（sessions.json，缺省 off）
 ├─ mcp/
 │  ├─ server.mjs          ★ 独立 MCP server（任何 MCP 宿主都能直连）
-│  ├─ detect.mjs          离线确定性 slop 检测（~25 条规则 + 饱和评分）
+│  ├─ detect.mjs          离线确定性 slop 检测（26 条规则 + 饱和评分）
 │  ├─ theme.mjs           种子色 → M3/M3E 色板（纯模块，可独立搬走）
 │  └─ render-check.mjs    Playwright 渲染级 QA
 ├─ vendor/                vendored 的 Google 官方色彩算法（Apache-2.0）
@@ -236,7 +243,7 @@ dsh-unslop/
 
 **`scripts/story-path.mjs` — 路径收敛（唯一安全入口）**
 
-27 行，但**不能简化**：
+26 行，但**不能简化**：
 
 - `normalize(join(root, path))` 之后，必须对 **root 和 target 都 `realpathSync`** 再 `relative` 校验。
 - 裸 `startsWith(root)` 有两个洞：`/a/site-private` 会被 `/a/site` 前缀骗过；root 内的符号链接可以指向外部。

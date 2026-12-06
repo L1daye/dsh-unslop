@@ -1,5 +1,6 @@
-// dsh-unslop — HTTP route test with a stub ctx + fake req/res. Verifies the two routes the composer
-// chip depends on: token bootstrap and surface read/switch, including bearer auth and the loopback fence.
+// dsh-unslop — HTTP route test with a stub ctx + fake req/res. Verifies the routes the composer chip
+// depends on: token bootstrap, per-session design tier, and the surface read/switch, including bearer
+// auth and the loopback fence.
 //
 //   node tests/routetest.mjs
 
@@ -35,11 +36,12 @@ while (Date.now() < deadline && (routes.size < 4 || tools.size < 10)) await new 
 ok('routes registered', routes.has('/unslop/api/token') && routes.has('/unslop/api/surface'), [...routes.keys()].join(','))
 ok('mcp tools registered before surface checks', tools.size === 10, String(tools.size))
 
-function call(handler, { method = 'GET', headers = {}, body } = {}) {
+function call(handler, { method = 'GET', headers = {}, body, url = '/' } = {}) {
   return new Promise((resolve) => {
     const req = new EventEmitter()
     req.method = method
     req.headers = headers
+    req.url = url
     const res = {
       _status: 200, _body: '',
       writeHead(status) { this._status = status },
@@ -52,6 +54,8 @@ function call(handler, { method = 'GET', headers = {}, body } = {}) {
 }
 
 const loopback = { host: '127.0.0.1:11648' }
+const S1 = 'session-one'
+const S2 = 'session-two'
 try {
   const tok = await call(routes.get('/unslop/api/token'), { headers: loopback })
   ok('token route 200 + token', tok.status === 200 && typeof tok.json.token === 'string' && tok.json.token.length > 20)
@@ -60,33 +64,58 @@ try {
   ok('surface without bearer -> 401', noAuth.status === 401)
 
   const auth = { ...loopback, authorization: `Bearer ${tok.json.token}` }
-  const get1 = await call(routes.get('/unslop/api/surface'), { headers: auth })
-  ok('surface GET -> 200', get1.status === 200 && get1.json.ok === true)
-  ok('surface GET reports mcp counts', get1.json.mcp && get1.json.mcp.total === 4, JSON.stringify(get1.json.mcp))
 
-  const setCore = await call(routes.get('/unslop/api/surface'), { method: 'POST', headers: auth, body: { surface: 'core' } })
-  ok('surface POST core -> visible 2', setCore.status === 200 && setCore.json.mcp.visible === 2, JSON.stringify(setCore.json.mcp))
+  // ---- the tier is per session, and off is the default -------------------------------
+  const anonymousMode = await call(routes.get('/unslop/api/mode'), { headers: auth })
+  ok('mode GET without a session answers off + needsSession', anonymousMode.status === 200 && anonymousMode.json.mode === 'off' && anonymousMode.json.needsSession === true, JSON.stringify(anonymousMode.json))
+  ok('mode GET reports the three tiers', Array.isArray(anonymousMode.json.modes) && anonymousMode.json.modes.length === 3)
+
+  const anonymousPost = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'unslop' } })
+  ok('mode POST without a session -> 400', anonymousPost.status === 400 && /sessionId is required/.test(anonymousPost.json.error), JSON.stringify(anonymousPost.json))
+
+  const modeUrl = (sid) => (sid ? `/unslop/api/mode?sessionId=${encodeURIComponent(sid)}` : '/unslop/api/mode')
+  const surfaceUrl = (sid) => (sid ? `/unslop/api/surface?sessionId=${encodeURIComponent(sid)}` : '/unslop/api/surface')
+  const modeGet = (sid) => call(routes.get('/unslop/api/mode'), { headers: auth, url: modeUrl(sid) })
+
+  const offByDefault = await modeGet(S1)
+  ok('a session that never enabled is off', offByDefault.json.mode === 'off' && offByDefault.json.mcp.visible === 0, JSON.stringify(offByDefault.json.mcp))
+
+  const enable = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'unslop', sessionId: S1 } })
+  ok('mode POST enables that session', enable.status === 200 && enable.json.mode === 'unslop' && enable.json.sessionId === S1, JSON.stringify(enable.json))
+  ok('enabled session sees 4 tools', enable.json.mcp.visible === 4, JSON.stringify(enable.json.mcp))
+
+  const stillOff = await modeGet(S2)
+  ok('the other session stays off', stillOff.json.mode === 'off' && stillOff.json.mcp.visible === 0, JSON.stringify(stillOff.json))
+
+  const backS1 = await modeGet(S1)
+  ok('mode persists for the session', backS1.json.mode === 'unslop')
+
+  // ---- surface tiers stay global ------------------------------------------------------
+  const get1 = await call(routes.get('/unslop/api/surface'), { headers: auth, url: surfaceUrl(S1) })
+  ok('surface GET -> 200', get1.status === 200 && get1.json.ok === true)
+  ok('surface GET reports the server tool count', get1.json.mcp.total === 4, JSON.stringify(get1.json.mcp))
+
+  const setCore = await call(routes.get('/unslop/api/surface'), { method: 'POST', headers: auth, url: surfaceUrl(S1), body: { surface: 'core' } })
+  ok('surface POST core -> 2 admitted, 2 visible', setCore.json.mcp.admitted === 2 && setCore.json.mcp.visible === 2, JSON.stringify(setCore.json.mcp))
   ok('surface POST core persists name', setCore.json.surface === 'core')
 
-  const setAll = await call(routes.get('/unslop/api/surface'), { method: 'POST', headers: auth, body: { surface: 'all' } })
-  ok('surface POST all -> visible 4', setAll.json.mcp.visible === 4)
+  const setAll = await call(routes.get('/unslop/api/surface'), { method: 'POST', headers: auth, url: surfaceUrl(S1), body: { surface: 'all' } })
+  ok('surface POST all -> 4 visible', setAll.json.mcp.visible === 4)
 
-  // design mode: three tiers, and "off" also takes the MCP tools down
-  const modeGet = await call(routes.get('/unslop/api/mode'), { headers: auth })
-  ok('mode GET -> 200', modeGet.status === 200 && Array.isArray(modeGet.json.modes) && modeGet.json.modes.length === 3, JSON.stringify(modeGet.json.modes))
-  ok('mode default is unslop', modeGet.json.mode === 'unslop', String(modeGet.json.mode))
-
-  const toMd3e = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'md3e' } })
+  const toMd3e = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'md3e', sessionId: S1 } })
   ok('mode POST md3e -> 200', toMd3e.status === 200 && toMd3e.json.mode === 'md3e')
   ok('md3e keeps tools visible', toMd3e.json.mcp.visible === 4, JSON.stringify(toMd3e.json.mcp))
-  const modeFile = await call(routes.get('/unslop/api/mode'), { headers: auth })
-  ok('mode persists md3e', modeFile.json.mode === 'md3e')
 
-  const toOff = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'off' } })
-  ok('mode off -> tools hidden', toOff.json.mcp.visible === 0, JSON.stringify(toOff.json.mcp))
-  const badMode = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'nope' } })
+  const toOff = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'off', sessionId: S1 } })
+  ok('mode off -> that session sees nothing', toOff.json.mcp.visible === 0, JSON.stringify(toOff.json.mcp))
+
+  const badMode = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'nope', sessionId: S1 } })
   ok('mode POST invalid -> 400', badMode.status === 400)
-  await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'unslop' } })
+
+  const badSession = await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'unslop', sessionId: '   ' } })
+  ok('mode POST blank session -> 400', badSession.status === 400)
+
+  await call(routes.get('/unslop/api/mode'), { method: 'POST', headers: auth, body: { mode: 'unslop', sessionId: S1 } })
 
   const badHost = await call(routes.get('/unslop/api/surface'), { headers: { host: 'evil.example.com', authorization: `Bearer ${tok.json.token}` } })
   ok('non-loopback host -> 403', badHost.status === 403)

@@ -23,6 +23,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createUnslopClient } from './mcp-client.js'
+import { createSessionStore, MODES as SESSION_MODES } from './session-state.js'
 import { createHttpAuth, guarded, readJsonBody, sendJson } from './http-util.js'
 import { scanPath, normalizeImpeccable, scoreItems } from '../mcp/detect.mjs'
 
@@ -42,40 +43,65 @@ const INSTALL_ROOT = path.join(DSH_HOME, 'plugins-data', 'unslop')
 const BRIDGE_FILE = path.join(INSTALL_ROOT, 'bridge.json')
 const TOKEN_FILE = path.join(INSTALL_ROOT, 'http.token')
 const BASELINE_FILE = path.join(INSTALL_ROOT, 'detect-baseline.json')
-const DESIGN_FILE = path.join(INSTALL_ROOT, 'design.json')
+// Per-session tiers live here. design.json from 0.6.x is deliberately ignored: it encoded a global
+// tier, and honouring it would re-enable unslop in every conversation at once.
+const SESSIONS_FILE = path.join(INSTALL_ROOT, 'sessions.json')
+const sessions = createSessionStore(SESSIONS_FILE)
 
-// Design language tiers. `off` also switches the MCP tools off; `unslop` and `md3e` keep every tool and
-// only change which reference set the skill follows.
-export const DESIGN_MODES = ['off', 'unslop', 'md3e']
+// Design language tiers, per session. `off` means the session sees no unslop tool at all; `unslop`
+// and `md3e` admit every tool and only change which reference set the skill follows.
+export const DESIGN_MODES = SESSION_MODES
 const DESIGN_LABEL = { off: '关闭', unslop: '原版 unslop', md3e: 'Material 3 Expressive' }
 
-function readDesignMode() {
-  const parsed = (() => { try { return JSON.parse(fs.readFileSync(DESIGN_FILE, 'utf8').replace(/^\uFEFF/, '')) } catch { return null } })()
-  const mode = parsed && DESIGN_MODES.includes(parsed.mode) ? parsed.mode : 'unslop'
-  return { mode, label: DESIGN_LABEL[mode], updatedAt: parsed && parsed.updatedAt ? parsed.updatedAt : null }
+// The session id an execution belongs to. Tools resolve it from the calling agent; HTTP routes take
+// it from the query string or the body, because a route has no agent.
+export function sessionIdOf(exec) {
+  const direct = exec && exec.agent && typeof exec.agent.id === 'string' ? exec.agent.id : null
+  if (direct) return direct
+  const nested = exec && exec.agent && exec.agent.session && typeof exec.agent.session.id === 'string' ? exec.agent.session.id : null
+  return nested
 }
 
-function writeDesignMode(mode) {
-  if (!DESIGN_MODES.includes(mode)) throw new Error(`unknown design mode "${mode}"; use one of ${DESIGN_MODES.join(', ')}`)
-  fs.mkdirSync(INSTALL_ROOT, { recursive: true })
-  const value = { mode, updatedAt: new Date().toISOString() }
-  fs.writeFileSync(DESIGN_FILE, JSON.stringify(value, null, 2) + '\n')
-  return { mode, label: DESIGN_LABEL[mode], updatedAt: value.updatedAt }
+function readDesignMode(sessionId) {
+  const record = sessions.describe(sessionId)
+  return {
+    sessionId: record.sessionId,
+    mode: record.mode,
+    label: DESIGN_LABEL[record.mode],
+    enabled: record.enabled,
+    updatedAt: record.updatedAt,
+  }
 }
+
+function writeDesignMode(mode, sessionId) {
+  const record = sessions.set(sessionId, mode)
+  return {
+    sessionId: record.sessionId,
+    mode: record.mode,
+    label: DESIGN_LABEL[record.mode],
+    enabled: record.enabled,
+    updatedAt: record.updatedAt,
+  }
+}
+
+// The gate every tool registration carries. A session that never enabled unslop resolves to an empty
+// tool set for that step, which is what "registered only in the sessions that turned it on" means.
+const designGate = (sessionId) => sessions.isEnabled(sessionId)
 
 // The skill is static text, so the active language is materialised next to it as MODE.md. The SKILL.md
 // preamble tells the model to read it first, which makes a mode switch a one-file rewrite (no reinstall).
 function writeSkillMode(mode) {
   const body = [
-    `# Active design language: ${mode} (${DESIGN_LABEL[mode]})`,
+    `# Design language (last activated in this profile): ${mode} (${DESIGN_LABEL[mode]})`,
     '',
+    'This file is a hint, not authority: the tier belongs to one session. If the unslop tools are absent from your tool list, this session is off — ignore this file and stop.',
     mode === 'md3e'
       ? 'This session runs **Material 3 Expressive**. Before any design work, call `unslop_read {name:"md3e-overview"}`, then read the sections you will touch (`md3e-color`, `md3e-typography`, `md3e-shape`, `md3e-motion`, `md3e-components`, `md3e-layout`) and audit with `md3e-audit`. Every value must come from a token in those docs. The generic `signs.md` / `tokens.md` are **not** the target language here. **Scope: unslop changes design, not the product** — building a new interface belongs to `dsh-m3e-mcp` (component catalogue) plus `m3e-studio` (brief). For colours, prefer the official `<m3e-theme>`; `unslop_theme` is an independent approximation and a same-named scheme can give a different result.'
       : mode === 'unslop'
         ? 'This session runs the **original unslop** method: audit with `signs.md`, get values from `tokens.md`, and apply the nine passes in the classic order.'
         : 'Design language is **off**: do not apply unslop or M3E guidance. The user has switched design assistance off for this session.',
     '',
-    `Switch with \`unslop_mode {mode:"off|unslop|md3e"}\` (or the composer chip). Current: **${mode}**.`,
+    `Switch with \`unslop_mode {mode:"off|unslop|md3e"}\` (or the composer chip). The tier is per session: this file records the last activation in this profile, while \`unslop_status\` reports the tier of the session you are in. Current file value: **${mode}**.`,
   ].join('\n')
   try {
     fs.mkdirSync(SKILL_ROOT, { recursive: true })
@@ -164,8 +190,14 @@ function run(command, args, options = {}) {
 
 // ---- skill install: copy the whole skills/unslop tree, compose a dsh preamble into SKILL.md --
 const SKILL_PREAMBLE = `<!-- dsh-unslop: this copy is installed and kept in sync by the DSH plugin. In DeepSeek
-Harness the tools appear as mcp__unslop__*; if they are missing, call unslop_status, then
-unslop_deps to see how to install Playwright/Chromium (only needed for snapshot and story).
+Harness the tools appear as mcp__unslop__*.
+STEP 0 — check whether you actually have them. If unslop_status and the mcp__unslop__* tools are
+absent from this session's tool list, unslop is switched off here: do not read reference files and
+do not plan design work. Say so, ask the user to turn the design tier on with the composer chip
+(or unslop_mode), then stop.
+If they are present, call unslop_status first: it reports this session's tier and whether
+Playwright/ffmpeg are available (needed only by snapshot and story), and unslop_deps says how to
+install them.
 FIRST read MODE.md in this skill folder: it names the active design language (off / unslop / md3e).
 - mode=unslop -> the original method: audit with signs.md, values from tokens.md, nine passes.
 - mode=md3e -> Material 3 Expressive: read md3e-overview, then read ONLY the chapters you need with unslop_read {name, outline:true} + {name, section:'...'} (the set is ~12.6k tokens; do not read it whole), audit with md3e-audit.
@@ -202,7 +234,7 @@ function installSkill(report = []) {
     copyDir(SKILL_SRC, SKILL_ROOT)
     const installed = path.join(SKILL_ROOT, 'SKILL.md')
     fs.writeFileSync(installed, composeSkill(fs.readFileSync(installed, 'utf8')))
-    writeSkillMode(readDesignMode().mode)
+    writeSkillMode(sessions.lastActivated())
     report.push(`wrote ${SKILL_ROOT}`)
     return { ok: true, dir: SKILL_ROOT, report }
   } catch (error) {
@@ -285,7 +317,7 @@ function statusTool(settings, hooks) {
       render: (_a, v) => {
         const lines = [
           `unslop: MCP ${v.mcp.running ? 'running' : 'NOT RUNNING'} — ${v.mcp.visible}/${v.mcp.total} tools on surface "${v.surface}"${v.mcp.serverVersion ? ` (server ${v.mcp.serverVersion})` : ''}`,
-          `  design: ${v.design ? v.design.mode : 'unslop'}${v.design ? ` (${DESIGN_LABEL[v.design.mode]})` : ''}`,
+          `  design: ${v.design ? v.design.mode : 'off'}${v.design ? ` (${DESIGN_LABEL[v.design.mode]})` : ''}${v.design && v.design.sessionId ? ` for session ${String(v.design.sessionId).slice(0, 8)}…` : ' — no session context, so no tool is admitted'}`,
           `  node: ${v.node}`,
           `  skill: ${v.skill.installed ? v.skill.dir : 'NOT INSTALLED'}`,
           `  playwright (snapshot): ${v.playwright ? 'found' : 'missing'}${v.ffmpeg ? '  ffmpeg (story): found' : '  ffmpeg (story): missing'}`,
@@ -295,7 +327,7 @@ function statusTool(settings, hooks) {
         return [{ type: 'text', text: lines.join('\n') }]
       },
     },
-    async execute() { return hooks.statusReport() },
+    async execute(_args, exec) { return hooks.statusReport(sessionIdOf(exec)) },
   }
 }
 
@@ -364,7 +396,8 @@ function surfaceTool(settings, hooks) {
         return [{ type: 'text', text: `unslop tool surface: ${v.surface}${v.allow.length ? ` = ${v.allow.join(', ')}` : ' (every tool)'}${counts}` }]
       },
     },
-    async execute(args) {
+    async execute(args, exec) {
+      const sessionId = sessionIdOf(exec)
       let patch = null
       if (args && typeof args.surface === 'string') {
         const tier = Object.prototype.hasOwnProperty.call(SURFACES, args.surface) ? SURFACES[args.surface] : null
@@ -376,8 +409,8 @@ function surfaceTool(settings, hooks) {
         patch = SURFACES.off
       }
       if (patch) writeSurface(patch)
-      const applied = hooks.applySurface()
-      return { ...readSurface(), mcp: applied, mcpTools: hooks.registryCounts() }
+      const applied = hooks.applySurface(sessionId)
+      return { ...readSurface(), ...(sessionId ? { sessionId } : {}), mcp: applied, mcpTools: hooks.registryCounts(sessionId) }
     },
   }
 }
@@ -387,11 +420,12 @@ function modeTool(settings, hooks) {
   return {
     name: 'unslop_mode',
     description:
-      'Read or switch the design language tier. "off" (关闭): no design guidance and the MCP tools are switched off; "unslop" (原版 unslop): the original unslop method — audit with signs.md, values from tokens.md, nine passes; "md3e": Material 3 Expressive — the full md3e reference set (color roles/tonal palettes, 15 type roles, shape scale, spring motion, components, layout, audit checklist). Switching writes design.json + MODE.md and re-applies the tool registry immediately — no restart.',
+      'Read or switch the design language tier of THIS session. "off" (关闭): no design guidance and no unslop tool admitted to this session at all; "unslop" (原版 unslop): the original unslop method — audit with signs.md, values from tokens.md, nine passes; "md3e": Material 3 Expressive — the full md3e reference set (color roles/tonal palettes, 15 type roles, shape scale, spring motion, components, layout, audit checklist). The tier is per session: switching it here never changes another conversation, and a session that is off cannot call this or any other unslop tool — turn it on from the composer chip. Switching writes this session\'s record plus the global MODE.md hint; the tool set is re-resolved on the next step — no restart.',
     parameters: {
       type: 'object',
       properties: {
         mode: { type: 'string', enum: DESIGN_MODES, description: 'Tier to switch to. Leave out to read the current one.' },
+        sessionId: { type: 'string', description: 'Target session id when calling outside a session; ignored when the call comes from an agent.' },
       },
     },
     output: {
@@ -402,16 +436,16 @@ function modeTool(settings, hooks) {
         return [{ type: 'text', text: `unslop 设计档位：${DESIGN_LABEL[v.mode]}  (${mods})${counts}` }]
       },
     },
-    async execute(args) {
+    async execute(args, exec) {
+      const sessionId = sessionIdOf(exec) || (args && typeof args.sessionId === 'string' ? args.sessionId.trim() : null)
       if (args && typeof args.mode === 'string') {
-        const next = writeDesignMode(args.mode)
+        if (!sessionId) throw new Error('unslop_mode needs a session: the tier is per session. Call it from an agent, or pass sessionId.')
+        const next = writeDesignMode(args.mode, sessionId)
         writeSkillMode(next.mode)
-        // off -> no tools; unslop/md3e -> every tool
-        writeSurface(next.mode === 'off' ? SURFACES.off : SURFACES.all)
-        hooks.applySurface()
+        hooks.applySurface(sessionId)
       }
-      const current = readDesignMode()
-      return { ...current, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts() }
+      const current = readDesignMode(sessionId)
+      return { ...current, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts(sessionId) }
     },
   }
 }
@@ -611,44 +645,63 @@ function tokenRouteHandler(auth) {
   return (req, res) => sendJson(res, 200, { ok: true, token: auth.token })
 }
 
+// A route has no agent, so the session comes from the caller: `?sessionId=` on a GET, `sessionId` in
+// a POST body. Without one there is no tier to read or write, and the answer says so instead of
+// silently falling back to a global default.
+function sessionOfRequest(req, body) {
+  const fromBody = body && typeof body.sessionId === 'string' ? body.sessionId.trim() : ''
+  if (fromBody) return fromBody
+  try {
+    const url = new URL(String((req && req.url) || ''), 'http://localhost')
+    const query = url.searchParams.get('sessionId')
+    if (query && query.trim()) return query.trim()
+  } catch { /* no parsable url */ }
+  return null
+}
+
 function surfaceRouteHandler(hooks) {
   return async (req, res) => {
     if ((req.method || 'GET').toUpperCase() === 'POST') {
       const body = await readJsonBody(req)
+      const sessionId = sessionOfRequest(req, body)
       let patch = null
       if (typeof body.surface === 'string' && Object.prototype.hasOwnProperty.call(SURFACES, body.surface)) patch = SURFACES[body.surface]
       else if (Array.isArray(body.allow)) patch = { enabled: body.enabled !== false, allow: body.allow.map(String) }
       if (!patch) return sendJson(res, 400, { ok: false, error: 'body must be {"surface":"off|core|all"} or {"allow":[...]}' })
       writeSurface(patch)
-      const applied = hooks.applySurface()
-      return sendJson(res, 200, { ok: true, ...readSurface(), mcp: applied, mcpTools: hooks.registryCounts() })
+      const applied = hooks.applySurface(sessionId)
+      return sendJson(res, 200, { ok: true, ...readSurface(), sessionId, mcp: applied, mcpTools: hooks.registryCounts(sessionId) })
     }
     // GET is read-only: the chip polls this, so it must never re-register tools on a poll.
+    const sessionId = sessionOfRequest(req)
     const surface = readSurface()
-    const counts = hooks.registryCounts()
-    sendJson(res, 200, { ok: true, ...surface, mcp: { ...counts, surface: surface.surface, allow: surface.allow }, mcpTools: counts })
+    const counts = hooks.registryCounts(sessionId)
+    sendJson(res, 200, { ok: true, ...surface, sessionId, mcp: { ...counts, surface: surface.surface, allow: surface.allow }, mcpTools: counts })
   }
 }
 
 function statusRouteHandler(hooks) {
-  return async (req, res) => sendJson(res, 200, { ok: true, ...(await hooks.statusReport()) })
+  return async (req, res) => sendJson(res, 200, { ok: true, ...(await hooks.statusReport(sessionOfRequest(req))) })
 }
 
-// GET reads the mode; POST switches it (same side effects as the unslop_mode tool).
+// GET reads this session's tier; POST switches it (same effect as the unslop_mode tool).
 function modeRouteHandler(hooks) {
   return async (req, res) => {
     if ((req.method || 'GET').toUpperCase() === 'POST') {
       const body = await readJsonBody(req)
+      const sessionId = sessionOfRequest(req, body)
       if (typeof body.mode !== 'string' || !DESIGN_MODES.includes(body.mode)) {
-        return sendJson(res, 400, { ok: false, error: `body must be {"mode":"${DESIGN_MODES.join('|')}"}` })
+        return sendJson(res, 400, { ok: false, error: `body must be {"mode":"${DESIGN_MODES.join('|')}","sessionId":"..."}` })
       }
-      const next = writeDesignMode(body.mode)
+      if (!sessionId) return sendJson(res, 400, { ok: false, error: 'sessionId is required: the design tier is per session' })
+      const next = writeDesignMode(body.mode, sessionId)
       writeSkillMode(next.mode)
-      writeSurface(next.mode === 'off' ? SURFACES.off : SURFACES.all)
-      hooks.applySurface()
+      hooks.applySurface(sessionId)
+      return sendJson(res, 200, { ok: true, ...next, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts(sessionId), mcpTools: hooks.registryCounts(sessionId) })
     }
-    const current = readDesignMode()
-    sendJson(res, 200, { ok: true, ...current, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts(), mcpTools: hooks.registryCounts() })
+    const sessionId = sessionOfRequest(req)
+    const current = readDesignMode(sessionId)
+    sendJson(res, 200, { ok: true, ...current, needsSession: !sessionId, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts(sessionId), mcpTools: hooks.registryCounts(sessionId) })
   }
 }
 
@@ -708,41 +761,70 @@ export function apply(ctx, config) {
     }
   }
 
-  const registryCounts = () => ({ total: runtime.total, visible: runtime.visible, running: Boolean(runtime.client) })
-
-  const applySurface = () => {
-    disposeMcpTools()
-    const surface = readSurface()
-    const allowed = allowedNames(surface)
-    let visible = 0
-    for (const tool of runtime.tools) {
-      if (!allowed(tool.name)) continue
-      try { runtime.disposers.set(tool.name, ctx.tools.register(mcpDefinition(tool))); visible += 1 }
-      catch (error) { console.error(`[dsh-unslop] cannot register ${TOOL_PREFIX}${tool.name}: ${String(error?.message || error)}`) }
+  // Counts are per session: `total` is what the server serves, `admitted` what the global surface
+  // allows, and `visible` what this session actually sees (zero while its tier is off).
+  const registryCounts = (sessionId) => {
+    const allowed = allowedNames(readSurface())
+    const admitted = runtime.tools.filter((tool) => allowed(tool.name)).length
+    return {
+      total: runtime.tools.length,
+      admitted,
+      visible: designGate(sessionId) ? admitted : 0,
+      running: Boolean(runtime.client),
     }
-    runtime.visible = visible
-    runtime.total = runtime.tools.length
-    return { surface: surface.surface, allow: surface.allow, visible, total: runtime.total, running: Boolean(runtime.client) }
   }
 
-  const statusReport = async () => ({
-    node: process.version,
-    playwright: hasPlaywright(),
-    ffmpeg: Boolean(which('ffmpeg')),
-    skill: { dir: SKILL_ROOT, installed: fs.existsSync(path.join(SKILL_ROOT, 'SKILL.md')) },
-    references: runtime.references,
+  // Register once, gate per step. A tier switch therefore needs no re-registration and cannot race a
+  // running step; bridge.json is read inside the gate, so a surface change lands on the next step too.
+  const registerMcpTools = () => {
+    disposeMcpTools()
+    let registered = 0
+    for (const tool of runtime.tools) {
+      try {
+        runtime.disposers.set(tool.name, ctx.tools.register(mcpDefinition(tool), {
+          when: ({ agent }) => {
+            if (!agent || typeof agent.id !== 'string' || !agent.id) return false
+            if (!designGate(agent.id)) return false
+            return allowedNames(readSurface())(tool.name)
+          },
+        }))
+        registered += 1
+      } catch (error) {
+        console.error(`[dsh-unslop] cannot register ${TOOL_PREFIX}${tool.name}: ${String(error?.message || error)}`)
+      }
+    }
+    runtime.total = runtime.tools.length
+    return registered
+  }
+
+  const applySurface = (sessionId) => ({
     surface: readSurface().surface,
-    design: readDesignMode(),
-    mcp: {
-      serverName: SERVER_NAME,
-      toolPrefix: TOOL_PREFIX,
-      running: Boolean(runtime.client),
-      visible: runtime.visible,
-      total: runtime.total,
-      serverVersion: runtime.serverVersion,
-      lastError: runtime.lastError,
-    },
+    allow: readSurface().allow,
+    ...registryCounts(sessionId),
   })
+
+  const statusReport = async (sessionId) => {
+    const counts = registryCounts(sessionId)
+    return {
+      node: process.version,
+      playwright: hasPlaywright(),
+      ffmpeg: Boolean(which('ffmpeg')),
+      skill: { dir: SKILL_ROOT, installed: fs.existsSync(path.join(SKILL_ROOT, 'SKILL.md')) },
+      references: runtime.references,
+      surface: readSurface().surface,
+      design: readDesignMode(sessionId),
+      mcp: {
+        serverName: SERVER_NAME,
+        toolPrefix: TOOL_PREFIX,
+        running: Boolean(runtime.client),
+        visible: counts.visible,
+        admitted: counts.admitted,
+        total: counts.total,
+        serverVersion: runtime.serverVersion,
+        lastError: runtime.lastError,
+      },
+    }
+  }
 
   const hooks = { statusReport, applySurface, registryCounts }
 
@@ -765,7 +847,7 @@ export function apply(ctx, config) {
       env: { ELECTRON_RUN_AS_NODE: '1', UNSLOP_PLAYWRIGHT_HOME: path.join(INSTALL_ROOT, 'node_modules') },
     })
     client.onListChanged(() => {
-      client.listTools().then((tools) => { runtime.tools = tools; applySurface() }).catch((e) => { runtime.lastError = String(e?.message || e) })
+      client.listTools().then((tools) => { runtime.tools = tools; registerMcpTools() }).catch((e) => { runtime.lastError = String(e?.message || e) })
     })
     client.onDown((reason) => { runtime.lastError = reason })
     await client.start()
@@ -774,20 +856,24 @@ export function apply(ctx, config) {
     runtime.tools = await client.listTools()
     try { runtime.references = (await client.listResources()).length } catch { runtime.references = 0 }
     runtime.lastError = null
-    applySurface()
+    registerMcpTools()
     console.error(`[dsh-unslop] MCP server up: ${SERVER} (${runtime.total} tools, ${runtime.references} references)`)
-    return statusReport()
+    return statusReport(null)
   }
 
   ctx.inject(['workingDirectory'], (wdCtx) => {
     workingDirectoryService = wdCtx.workingDirectory || null
   })
 
+  // Every definition — host tool and bridged MCP tool alike — is admitted only into a session whose
+  // tier is on. `ctx.tools.register` is called once globally; the `when` gate is what makes the
+  // registration per session, evaluated against the calling agent on each step.
+  const hostGate = ({ agent }) => Boolean(agent && typeof agent.id === 'string' && agent.id) && designGate(agent.id)
   const definitions = [statusTool(settings, hooks), depsTool(settings, hooks), surfaceTool(settings, hooks), modeTool(settings, hooks), themeTool(settings), detectTool(settings, hooks)]
   ctx.effect(() => {
     const disposers = []
     try {
-      for (const definition of definitions) disposers.push(ctx.tools.register(definition))
+      for (const definition of definitions) disposers.push(ctx.tools.register(definition, { when: hostGate }))
       return () => { while (disposers.length > 0) { try { disposers.pop()?.() } catch { /* ignore */ } } }
     } catch (error) {
       while (disposers.length > 0) { try { disposers.pop()?.() } catch { /* ignore */ } }
