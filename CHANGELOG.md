@@ -3,6 +3,21 @@
 All notable changes to this project. Versions follow semver; the plugin ships as an npm bundle and as
 a GitHub release, and both carry the same tag.
 
+## [0.6.8] — 2026-12-15
+
+### Fixed — DSH 0.3.0 compatibility
+
+- **DSH 0.3.0 removed `ctx.tools.register(tool, { when })`.** The extra argument was silently ignored, so
+  every unslop tool became visible to every session and the per-session tier and surface switches stopped
+  working. Ten tools are now registered in one per-agent registry and published with
+  `ctx.tools.include()`; the host queries it with the viewing Agent on every step. On 0.3.x this is
+  `AgentToolRegistry` (from `@deepseek-ai/dsh-tools/pipeline`); a checkout that cannot resolve the host
+  package falls back to a contract-equivalent local registry.
+- `agent/created` / `agent/disposed` keep the live Agent set, and every tier or surface change re-applies
+  `set(agent, names)` for each live Agent, so the switch lands on the next step without re-registering.
+- Tests: 236 assertions (was 230), with the host stub rewritten for the 0.3.0 `register(tool)` /
+  `include(registry)` contract.
+
 ## [0.6.7] — 2026-12-07
 
 ### Fixed
@@ -65,6 +80,7 @@ still filter `admitted` globally, and the installed skill carries the STEP 0 gua
 
 | Tag | Date | Summary |
 |---|---|---|
+| v0.6.7 | 2026-12-07 | Repair the 0.6.5 tier-to-surface coupling on upgrade |
 | v0.6.6 | 2026-12-06 | Make the design tier per session |
 | v0.6.5 | 2026-12-03 | Keep unslop on the remediation side of the line |
 | v0.6.4 | 2026-12-01 | Make the expressiveness checks a ceiling, not a checklist |

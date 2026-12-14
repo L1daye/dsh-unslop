@@ -2,8 +2,9 @@
 //
 // The tier used to live in one global design.json, so switching it in one conversation moved every
 // other conversation with it. A session now carries its own tier: no record means "off", and the
-// tools are gated per agent through ctx.tools.register(def, { when }) — a session that never enabled
-// unslop never sees a single mcp__unslop__* schema and cannot call one.
+// tools are admitted per agent by the registry the host queries with the viewing Agent (0.3.x:
+// AgentToolRegistry + ctx.tools.include(); earlier hosts: the built-in equivalent) — a session that
+// never enabled unslop never sees a single mcp__unslop__* schema and cannot call one.
 //
 // Dependency-free and synchronous on purpose: the gate runs at every step admission, and the file is
 // a few hundred bytes.

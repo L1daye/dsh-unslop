@@ -20,8 +20,15 @@ const ok = (name, cond, detail = '') => { if (cond) { passed++; console.log(`  o
 
 const routes = new Map()
 const tools = new Map()
+let includedRegistry = null
+// 0.3.0: host tools and bridged MCP tools land in the per-agent registry that ctx.tools.include()
+// publishes. The stub records both the include() call and every registry registration.
 const ctx = {
-  tools: { register(def) { tools.set(def.name, def); return () => tools.delete(def.name) } },
+  tools: {
+    register(def) { tools.set(def.name, def); return () => tools.delete(def.name) },
+    include(registry) { includedRegistry = registry; return () => { if (includedRegistry === registry) includedRegistry = null } },
+  },
+  on() { return () => {} },
   inject(names, cb) {
     if (names.includes('webServer')) cb({ webServer: { register(def) { routes.set(def.path, def.handler); return () => {} } }, effect: (fn) => fn() })
     if (names.includes('workingDirectory')) cb({ workingDirectory: null })
@@ -32,9 +39,9 @@ const ctx = {
 apply(ctx, { installSkillOnBoot: false })
 
 const deadline = Date.now() + 15000
-while (Date.now() < deadline && (routes.size < 4 || tools.size < 10)) await new Promise((r) => setTimeout(r, 100))
+while (Date.now() < deadline && (routes.size < 4 || !includedRegistry || includedRegistry.getAll().length < 10)) await new Promise((r) => setTimeout(r, 100))
 ok('routes registered', routes.has('/unslop/api/token') && routes.has('/unslop/api/surface'), [...routes.keys()].join(','))
-ok('mcp tools registered before surface checks', tools.size === 10, String(tools.size))
+ok('mcp tools registered before surface checks', includedRegistry && includedRegistry.getAll().length === 10, String(includedRegistry ? includedRegistry.getAll().length : -1))
 
 function call(handler, { method = 'GET', headers = {}, body, url = '/' } = {}) {
   return new Promise((resolve) => {

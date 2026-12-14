@@ -26,6 +26,42 @@ import { createUnslopClient } from './mcp-client.js'
 import { createSessionStore, MODES as SESSION_MODES } from './session-state.js'
 import { createHttpAuth, guarded, readJsonBody, sendJson } from './http-util.js'
 import { scanPath, normalizeImpeccable, scoreItems } from '../mcp/detect.mjs'
+// 0.3.0+ hosts ship AgentToolRegistry through @deepseek-ai/dsh-tools/pipeline; a checkout without the
+// host package cannot resolve it, so a contract-equivalent local implementation is the fallback.
+let HostAgentToolRegistry = null
+try {
+  const pipeline = await import('@deepseek-ai/dsh-tools/pipeline')
+  HostAgentToolRegistry = pipeline && typeof pipeline.AgentToolRegistry === 'function' ? pipeline.AgentToolRegistry : null
+} catch { /* host package unavailable: fall through to the local registry */ }
+
+function localAgentToolRegistry() {
+  const entries = new Map()
+  const added = new WeakMap()
+  return {
+    register(tool) {
+      if (!tool || typeof tool.name !== 'string' || !tool.name) throw new Error('tool definition needs a name')
+      if (entries.has(tool.name)) throw new Error(`tool "${tool.name}" is already registered`)
+      entries.set(tool.name, tool)
+      return () => { if (entries.get(tool.name) === tool) entries.delete(tool.name) }
+    },
+    include() { return () => {} },
+    get(name, scope) {
+      if (scope !== undefined && added.get(scope)?.has(name) !== true) return undefined
+      return entries.get(name)
+    },
+    getAll(scope) {
+      const all = [...entries.values()]
+      if (scope === undefined) return all
+      const names = added.get(scope)
+      return names === undefined ? [] : all.filter((tool) => names.has(tool.name))
+    },
+    set(agent, names) {
+      const unknown = names.filter((name) => !entries.has(name))
+      if (unknown.length > 0) throw new Error(`cannot add unregistered tool${unknown.length > 1 ? 's' : ''} ${unknown.map((name) => `"${name}"`).join(', ')} to an Agent`)
+      added.set(agent, new Set(names))
+    },
+  }
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PACKAGE_DIR = path.resolve(HERE, '..')
@@ -434,8 +470,11 @@ function surfaceTool(settings, hooks) {
         patch = SURFACES.off
       }
       if (patch) writeSurface(patch)
-      const applied = hooks.applySurface(sessionId)
-      return { ...readSurface(), ...(sessionId ? { sessionId } : {}), mcp: applied, mcpTools: hooks.registryCounts(sessionId) }
+      hooks.applySurface(sessionId)
+      // The registry holds a value snapshot per agent; sync the caller (exec.agent) so the change
+      // reaches its next step without waiting for an agent/created round trip.
+      if (exec && exec.agent) hooks.syncAgent(exec.agent)
+      return { ...readSurface(), ...(sessionId ? { sessionId } : {}), mcp: hooks.registryCounts(sessionId), mcpTools: hooks.registryCounts(sessionId) }
     },
   }
 }
@@ -468,6 +507,7 @@ function modeTool(settings, hooks) {
         const next = writeDesignMode(args.mode, sessionId)
         writeSkillMode(next.mode)
         hooks.applySurface(sessionId)
+        if (exec && exec.agent) hooks.syncAgent(exec.agent)
       }
       const current = readDesignMode(sessionId)
       return { ...current, modes: DESIGN_MODES, labels: DESIGN_LABEL, mcp: hooks.registryCounts(sessionId) }
@@ -753,11 +793,50 @@ export function apply(ctx, config) {
     if (!skill.ok) console.error(`[dsh-unslop] skill install: ${report.join('; ')}`)
   }
 
-  const runtime = { client: null, tools: [], disposers: new Map(), total: 0, visible: 0, lastError: null, serverVersion: null, references: 0 }
+  const runtime = {
+    client: null, tools: [], total: 0, visible: 0, lastError: null, serverVersion: null, references: 0,
+    liveAgents: new Set(), agentTools: HostAgentToolRegistry ? new HostAgentToolRegistry() : localAgentToolRegistry(),
+  }
 
-  const disposeMcpTools = () => {
-    for (const dispose of runtime.disposers.values()) { try { dispose?.() } catch { /* keep going */ } }
-    runtime.disposers.clear()
+  // Members of the per-agent registry: the six host tools are inserted first, then the bridged MCP
+  // tools replace the four names they own whenever the server's tool list changes.
+  const registeredNames = new Set()
+  const rememberRegistered = (name) => { registeredNames.add(name) }
+  const forgetRegistered = (name) => { registeredNames.delete(name) }
+
+  // The registry answers every query with the viewing Agent: `scope` is the live Agent object (the
+  // host's ScopeKey IS the Agent), so a session whose tier is off gets nothing. The unscoped view
+  // (catalogues, conflict checks) must list every registered tool.
+  const admits = (agent, name) => {
+    const id = agent && typeof agent.id === 'string' ? agent.id : ''
+    if (!id) return false
+    if (!designGate(id)) return false
+    // bridge.json's allow list speaks the MCP tool's own name (unslop_read), not its registered
+    // mcp__unslop__unslop_read name. The six host tools are not part of the surface switch.
+    if (name.startsWith(TOOL_PREFIX)) return allowedNames(readSurface())(name.slice(TOOL_PREFIX.length))
+    return true
+  }
+  const registryNamesFor = (agent) => {
+    const all = [...registeredNames]
+    if (agent === undefined) return all
+    return all.filter((name) => admits(agent, name))
+  }
+
+  const syncAgents = () => {
+    const agentTools = runtime.agentTools
+    if (!agentTools || typeof agentTools.set !== 'function') return
+    for (const agent of runtime.liveAgents) {
+      try { agentTools.set(agent, registryNamesFor(agent)) }
+      catch (error) { console.error(`[dsh-unslop] cannot sync tools for session ${agent && agent.id ? agent.id : '(unknown)'}: ${String(error?.message || error)}`) }
+    }
+  }
+  // Membership of the per-agent registry is replaced with set(agent, names) — a value snapshot, so a
+  // tier or surface change must be re-applied to each live Agent. `agent` may be one the plugin has not
+  // seen yet (an exec arriving before agent/created, or outside the event); register it first.
+  const syncAgent = (agent) => {
+    if (!agent || typeof agent !== 'object') return
+    runtime.liveAgents.add(agent)
+    syncAgents()
   }
 
   const mcpDefinition = (tool) => {
@@ -806,34 +885,42 @@ export function apply(ctx, config) {
     }
   }
 
-  // Register once, gate per step. A tier switch therefore needs no re-registration and cannot race a
-  // running step; bridge.json is read inside the gate, so a surface change lands on the next step too.
+  // The bridged tools are re-registered into the per-agent registry whenever the server reports a
+  // different list. No gate is attached to the registration itself: admission is decided by the
+  // AgentToolRegistry (see registryNamesFor), which the host also re-reads on every step, so a tier
+  // switch lands on the very next step without touching the registration.
+  const bridgeDisposers = new Map()
+  const disposeBridged = () => {
+    for (const dispose of bridgeDisposers.values()) { try { dispose?.() } catch { /* keep going */ } }
+    bridgeDisposers.clear()
+  }
   const registerMcpTools = () => {
-    disposeMcpTools()
+    disposeBridged()
     let registered = 0
     for (const tool of runtime.tools) {
+      const name = `${TOOL_PREFIX}${tool.name}`
       try {
-        runtime.disposers.set(tool.name, ctx.tools.register(mcpDefinition(tool), {
-          when: ({ agent }) => {
-            if (!agent || typeof agent.id !== 'string' || !agent.id) return false
-            if (!designGate(agent.id)) return false
-            return allowedNames(readSurface())(tool.name)
-          },
-        }))
+        const dispose = runtime.agentTools.register(mcpDefinition(tool))
+        bridgeDisposers.set(tool.name, () => { forgetRegistered(name); dispose?.() })
+        rememberRegistered(name)
         registered += 1
       } catch (error) {
-        console.error(`[dsh-unslop] cannot register ${TOOL_PREFIX}${tool.name}: ${String(error?.message || error)}`)
+        console.error(`[dsh-unslop] cannot register ${name}: ${String(error?.message || error)}`)
       }
     }
     runtime.total = runtime.tools.length
+    syncAgents()
     return registered
   }
 
-  const applySurface = (sessionId) => ({
-    surface: readSurface().surface,
-    allow: readSurface().allow,
-    ...registryCounts(sessionId),
-  })
+  const applySurface = (sessionId) => {
+    syncAgents()
+    return {
+      surface: readSurface().surface,
+      allow: readSurface().allow,
+      ...registryCounts(sessionId),
+    }
+  }
 
   const statusReport = async (sessionId) => {
     const counts = registryCounts(sessionId)
@@ -858,13 +945,13 @@ export function apply(ctx, config) {
     }
   }
 
-  const hooks = { statusReport, applySurface, registryCounts }
+  const hooks = { statusReport, applySurface, registryCounts, syncAgent }
 
   const stopClient = () => {
     const client = runtime.client
     runtime.client = null
     if (client) { try { client.stop() } catch { /* gone */ } }
-    disposeMcpTools()
+    disposeBridged()
     runtime.tools = []
     runtime.total = 0
     runtime.visible = 0
@@ -897,21 +984,54 @@ export function apply(ctx, config) {
     workingDirectoryService = wdCtx.workingDirectory || null
   })
 
-  // Every definition — host tool and bridged MCP tool alike — is admitted only into a session whose
-  // tier is on. `ctx.tools.register` is called once globally; the `when` gate is what makes the
-  // registration per session, evaluated against the calling agent on each step.
-  const hostGate = ({ agent }) => Boolean(agent && typeof agent.id === 'string' && agent.id) && designGate(agent.id)
+  // 0.3.0 removed `ctx.tools.register(tool, { when })`: step-time conditions are replaced by tools a
+  // provider adds per Agent. One registry holds every unslop tool; ctx.tools.include() makes the host
+  // query it with the viewing Agent. agent/created and agent/disposed keep the live Agent set, so
+  // syncAgents() (called on every tier/surface change) gives each session exactly the tools it admits.
+  const liveCreated = ctx.on('agent/created', ({ agent }) => {
+    if (!agent || typeof agent !== 'object') return
+    runtime.liveAgents.add(agent)
+    syncAgents()
+  })
+  const liveDisposed = ctx.on('agent/disposed', ({ agent }) => {
+    runtime.liveAgents.delete(agent)
+  })
+  ctx.effect(() => () => {
+    try { liveCreated?.() } catch { /* already gone */ }
+    try { liveDisposed?.() } catch { /* already gone */ }
+  }, 'dsh-unslop: agent lifecycle')
+
   const definitions = [statusTool(settings, hooks), depsTool(settings, hooks), surfaceTool(settings, hooks), modeTool(settings, hooks), themeTool(settings), detectTool(settings, hooks)]
   ctx.effect(() => {
     const disposers = []
     try {
-      for (const definition of definitions) disposers.push(ctx.tools.register(definition, { when: hostGate }))
-      return () => { while (disposers.length > 0) { try { disposers.pop()?.() } catch { /* ignore */ } } }
+      for (const definition of definitions) {
+        disposers.push(runtime.agentTools.register(definition))
+        rememberRegistered(definition.name)
+      }
+      return () => {
+        while (disposers.length > 0) { try { disposers.pop()?.() } catch { /* ignore */ } }
+        for (const definition of definitions) forgetRegistered(definition.name)
+      }
     } catch (error) {
       while (disposers.length > 0) { try { disposers.pop()?.() } catch { /* ignore */ } }
       throw error
     }
   }, 'dsh-unslop: host tools')
+
+  ctx.effect(() => ctx.tools.include(runtime.agentTools), 'dsh-unslop: per-agent tool registry')
+
+  ctx.effect(() => {
+    if (typeof ctx.inject !== 'function') return
+    ctx.inject(['agents'], (scope) => {
+      try {
+        if (scope.agents && typeof scope.agents.list === 'function') {
+          for (const agent of scope.agents.list()) runtime.liveAgents.add(agent)
+          syncAgents()
+        }
+      } catch { /* no agents service */ }
+    })
+  }, 'dsh-unslop: existing agents')
 
   ctx.effect(() => {
     startClient().catch((error) => {

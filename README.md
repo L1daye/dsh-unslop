@@ -79,7 +79,7 @@ A chip to the left of the composer (`● unslop MD3E 4/4 ▾`) switches the **de
 | **Original unslop** | The original method: audit → direction → nine passes |
 | **MD3E** | **Material 3 Expressive**: all nine md3e references |
 
-**The tier belongs to one session.** A session that never switched unslop on resolves to an empty tool set: neither `mcp__unslop__*` nor the six host tools enter its schema, and a call fails as an unknown tool. Nothing leaks into another conversation's tool list or context. Because every tool is gated, a session that is off has nothing left to call — the chip is the way in. Switching takes effect **immediately, no restart**: the tier is written to `<DSH_HOME>/plugins-data/unslop/sessions.json`, the skill's `MODE.md` records the most recent activation, and the tool set is re-resolved on the next step.
+**The tier belongs to one session.** All ten tools live in a per-agent tool registry that the host consults for the viewing agent on every step (`AgentToolRegistry` + `ctx.tools.include()` on DSH 0.3.x, and the built-in local equivalent when the host package is not importable). A session that never switched unslop on resolves to an empty tool set: neither `mcp__unslop__*` nor the six host tools enter its schema, and a call fails as an unknown tool. Nothing leaks into another conversation's tool list or context. Because every tool is admitted per agent, a session that is off has nothing left to call — the chip is the way in. Switching takes effect **immediately, no restart**: the tier is written to `<DSH_HOME>/plugins-data/unslop/sessions.json`, the skill's `MODE.md` records the most recent activation, and the per-agent set is refreshed on the next step.
 
 > The `4/4` on the chip is the **tool** count (list references / read / snapshot / video). The MD3E material does not occupy tool slots — it is markdown on disk, loaded on demand by `unslop_read`. Four tools, unbounded content.
 
@@ -148,20 +148,21 @@ Add `render:true` to also measure **horizontal overflow, contrast, minimum font 
 
 ## Compatibility
 
-Targets the DSH **0.2.2 series** (`engines.dsh: >=0.2.2-rc.1`):
+Targets DSH **0.2.2 through 0.3.0** (`engines.dsh: >=0.2.2-rc.1`):
 
 | DSH client | Platform | Status |
 |---|---|---|
 | `0.2.2-rc.1` | Windows | ✅ Tested on this machine (host + MCP + skill + chip) |
 | `0.2.2-rc.3` | Windows | ✅ End-to-end (host + MCP + skill + chip) |
-| `0.2.2-rc.5` | Windows | ✅ Current: host + MCP + skill + chip, per-session tiers |
+| `0.2.2-rc.5` | Windows | ✅ Host + MCP + skill + chip, per-session tiers |
+| `0.3.0-rc.2` | Windows | ✅ Current: per-agent registry via `ctx.tools.include()` |
 
 After a DSH upgrade, run `npm test` first, then `unslop_status`.
 
 ## Tests
 
 ```powershell
-npm test        # no Harness needed: runs against a stub ctx (230 assertions)
+npm test        # no Harness needed: runs against a stub ctx (236 assertions)
 ```
 
 ## Security

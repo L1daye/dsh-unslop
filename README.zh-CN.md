@@ -79,7 +79,7 @@ pwsh -File .\install.ps1             # 复制进 profile、登记 bundle
 | **原版 unslop** | 原始 unslop 方法：审计 → 定方向 → 九个 pass |
 | **MD3E** | **Material 3 Expressive**：完整的 9 篇 md3e 参考 |
 
-**档位属于单个会话。** 没开启过的会话解析出来是空工具集：`mcp__unslop__*` 与六个 host 工具都不进它的 schema，调用会按未知工具失败，也不会污染别的会话的工具列表和上下文。因为每个工具都带会话门禁，关闭态的会话里没有任何 unslop 工具可调——入口只有 chip。切换**立即生效、无需重启**：档位写进 `<DSH_HOME>/plugins-data/unslop/sessions.json`，skill 的 `MODE.md` 只记录最近一次激活，工具集在下一步重新解析。
+**档位属于单个会话。** 十个工具都放进一个按 Agent 过滤的工具注册表，宿主每步都会用当前观看的 Agent 查询它（DSH 0.3.x 用 `AgentToolRegistry` + `ctx.tools.include()`；宿主包无法 import 时用契约等价的本地实现兜底）。没开启过的会话解析出来是空工具集：`mcp__unslop__*` 与六个 host 工具都不进它的 schema，调用会按未知工具失败，也不会污染别的会话的工具列表和上下文。因为每个工具都按 Agent 准入，关闭态的会话里没有任何 unslop 工具可调——入口只有 chip。切换**立即生效、无需重启**：档位写进 `<DSH_HOME>/plugins-data/unslop/sessions.json`，skill 的 `MODE.md` 只记录最近一次激活，下一步就会刷新该 Agent 的工具集。
 
 > chip 上的 `4/4` 是**工具**数量（查参考 / 读文档 / 截图 / 视频）。MD3E 的细则不占工具位——它们是磁盘上的 markdown，由 `unslop_read` 按需加载，所以工具只有 4 个，内容可以无限扩。
 
@@ -148,20 +148,21 @@ unslop_detect {path:".", action:"compare"}    # 出 Δ 分（例如 +44）
 
 ## 兼容性
 
-目标 DSH 客户端为 **0.2.2 系列**（`engines.dsh: >=0.2.2-rc.1`）：
+目标 DSH 客户端覆盖 **0.2.2 到 0.3.0**（`engines.dsh: >=0.2.2-rc.1`）：
 
 | DSH 客户端 | 平台 | 状态 |
 |---|---|---|
 | `0.2.2-rc.1` | Windows | ✅ 本机实测（Host + MCP + skill + chip） |
 | `0.2.2-rc.3` | Windows | ✅ 端到端验证（Host + MCP + skill + chip） |
-| `0.2.2-rc.5` | Windows | ✅ 当前版本：Host + MCP + skill + chip，按会话档位 |
+| `0.2.2-rc.5` | Windows | ✅ Host + MCP + skill + chip，按会话档位 |
+| `0.3.0-rc.2` | Windows | ✅ 当前版本：按 Agent 注册表，经 `ctx.tools.include()` 接入 |
 
 DSH 升级后先跑 `npm test`，再看 `unslop_status`。
 
 ## 测试
 
 ```powershell
-npm test        # 不装 Harness，用桩 ctx 跑全套（230 断言）
+npm test        # 不装 Harness，用桩 ctx 跑全套（236 断言）
 ```
 
 ## 安全

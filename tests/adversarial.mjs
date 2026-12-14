@@ -183,13 +183,18 @@ async function hostSuite() {
   const { apply } = await import(pathToFileURL(path.join(ROOT, 'host', 'index.js')).href)
 
   const tools = new Map(); const routes = new Map()
+  let includedRegistry = null
   const ctx = {
-    tools: { register(def) { if (tools.has(def.name)) throw new Error('dup ' + def.name); tools.set(def.name, def); return () => tools.delete(def.name) } },
+    tools: {
+      register(def) { if (tools.has(def.name)) throw new Error('dup ' + def.name); tools.set(def.name, def); return () => tools.delete(def.name) },
+      include(registry) { includedRegistry = registry; return () => { if (includedRegistry === registry) includedRegistry = null } },
+    },
     inject(names, cb) {
       if (names.includes('webServer')) cb({ webServer: { register(def) { routes.set(def.path, def.handler); return () => {} } }, effect: (fn) => fn() })
       if (names.includes('workingDirectory')) cb({ workingDirectory: null })
     },
     effect(fn) { return fn() },
+    on() { return () => {} },
     logger: { warn() {} },
   }
   // weird config must not throw
@@ -197,36 +202,43 @@ async function hostSuite() {
   catch (e) { ok('apply tolerates bad config types', false, e.message) }
 
   const deadline = Date.now() + 15000
-  while (Date.now() < deadline && (routes.size < 4 || tools.size < 10)) await new Promise((r) => setTimeout(r, 100))
-  ok('10 tools registered', tools.size === 10, [...tools.keys()].join(','))
+  while (Date.now() < deadline && (routes.size < 4 || !includedRegistry || includedRegistry.getAll().length < 10)) await new Promise((r) => setTimeout(r, 100))
+  ok('10 tools registered', includedRegistry && includedRegistry.getAll().length === 10, [...tools.keys()].join(','))
   ok('4 routes registered', routes.size === 4, [...routes.keys()].join(','))
+  const findTool = (name) => (includedRegistry ? includedRegistry.getAll().find((d) => d.name === name) : undefined)
 
   // corrupt bridge.json -> status surface defaults to all (no throw)
   const bridgeDir = path.join(tmpHome, 'plugins-data', 'unslop'); fs.mkdirSync(bridgeDir, { recursive: true })
   fs.writeFileSync(path.join(bridgeDir, 'bridge.json'), '{ this is not json ')
-  try { const st = await tools.get('unslop_status').execute({}, { agent: null }); ok('corrupt bridge.json -> status defaults to all', st.surface === 'all', String(st.surface)) }
+  try { const st = await findTool('unslop_status').execute({}, { agent: null }); ok('corrupt bridge.json -> status defaults to all', st.surface === 'all', String(st.surface)) }
   catch (e) { ok('corrupt bridge.json -> status defaults to all', false, e.message) }
 
   // surface invalid tier throws
   let threw = false
-  try { await tools.get('unslop_surface').execute({ surface: 'bogus' }, { agent: null }) } catch { threw = true }
+  try { await findTool('unslop_surface').execute({ surface: 'bogus' }, { agent: null }) } catch { threw = true }
   ok('unslop_surface invalid tier throws', threw)
 
   // surface glob allow list: unslop_* should keep all 4 — for a session that enabled the tier
-  const advAgent = { agent: { id: 'adv-session', session: null } }
-  const modeTool = tools.get('unslop_mode')
-  ok('fresh session starts off', (await modeTool.execute({}, advAgent)).mode === 'off')
-  await modeTool.execute({ mode: 'unslop' }, advAgent)
-  const surf = tools.get('unslop_surface')
-  const g = await surf.execute({ allow: ['unslop_*'] }, advAgent)
+  const advAgent = { id: 'adv-session', session: null }
+  const advExec = { agent: advAgent }
+  const listedFor = (agent) => (includedRegistry ? includedRegistry.getAll(agent).map((d) => d.name) : [])
+  const modeTool = findTool('unslop_mode')
+  ok('fresh session starts off', (await modeTool.execute({}, advExec)).mode === 'off')
+  ok('a fresh session sees no unslop tool', listedFor(advAgent).length === 0)
+  await modeTool.execute({ mode: 'unslop' }, advExec)
+  const surf = findTool('unslop_surface')
+  const g = await surf.execute({ allow: ['unslop_*'] }, advExec)
   ok('allow ["unslop_*"] keeps 4 mcp tools', g.mcp.visible === 4, JSON.stringify(g.mcp))
-  const off = await surf.execute({ enabled: false }, advAgent)
+  ok('the enabled session sees all ten tools', listedFor(advAgent).length === 10, String(listedFor(advAgent).length))
+  const off = await surf.execute({ enabled: false }, advExec)
   ok('enabled:false hides all mcp tools', off.mcp.visible === 0)
-  const back = await surf.execute({ surface: 'all' }, advAgent)
+  ok('enabled:false leaves only the six host tools for that session', listedFor(advAgent).filter((n) => n.startsWith('mcp__unslop__')).length === 0)
+  const back = await surf.execute({ surface: 'all' }, advExec)
   ok('surface all restores 4', back.mcp.visible === 4)
+  ok('surface all restores all ten tools', listedFor(advAgent).length === 10)
 
   // deps probe (no install) does not throw
-  const deps = await tools.get('unslop_deps').execute({}, { agent: null })
+  const deps = await findTool('unslop_deps').execute({}, { agent: null })
   ok('unslop_deps probe returns booleans', typeof deps.playwright === 'boolean' && typeof deps.ffmpeg === 'boolean')
 
   // ===================== C. routes =====================
